@@ -1,0 +1,118 @@
+package com.nightwise.app
+
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.Calendar
+import java.util.TimeZone
+
+/*
+ * Pure logic with no Android dependencies, so it can be compiled and tested offline
+ * (tools/kt-tests/run.sh). The Android classes call into these.
+ */
+
+/** One alarm as set in the Alarms tab. days: 0 = Sunday … 6 = Saturday; empty = rings once. */
+data class AlarmSpec(
+    val id: String,
+    val h: Int,
+    val m: Int,
+    val days: Set<Int>,
+    val label: String,
+    val on: Boolean,
+    val win: Int,
+    val snooze: Int,
+    val chal: String,
+    val gentle: Boolean,
+    val vib: Boolean,
+    val sound: String = "",
+    val skip: Long = 0L,
+    val check: Boolean = false,
+    /** Most snoozes allowed per ring; 0 = no limit. */
+    val snzMax: Int = 0
+)
+
+object Logic {
+    /**
+     * Next time [a] rings strictly after [from], in wall-clock time of [tz] (so 7:00 stays 7:00 across daylight
+     * saving and after travelling). Null if it's off or no day in the next 9 matches.
+     */
+    fun occurrence(a: AlarmSpec, from: Long, tz: TimeZone = TimeZone.getDefault()): Long? {
+        if (!a.on) return null
+        val c = Calendar.getInstance(tz)
+        c.timeInMillis = from
+        c.set(Calendar.SECOND, 0)
+        c.set(Calendar.MILLISECOND, 0)
+        c.set(Calendar.HOUR_OF_DAY, a.h)
+        c.set(Calendar.MINUTE, a.m)
+        var i = 0
+        while (i < 9 && (c.timeInMillis <= from ||
+                (a.days.isNotEmpty() && (c.get(Calendar.DAY_OF_WEEK) - 1) !in a.days))
+        ) {
+            c.add(Calendar.DAY_OF_YEAR, 1)
+            c.set(Calendar.HOUR_OF_DAY, a.h)
+            c.set(Calendar.MINUTE, a.m)
+            i++
+        }
+        return if (i < 9) c.timeInMillis else null
+    }
+
+    /**
+     * Smart alarm: inside the wake window, ring once the last few minutes show light sleep — movement well above
+     * the night's usual level, felt (accelerometer) or heard (rustling, when listening). Needs 30 minutes of history.
+     */
+    fun lightSleep(night: List<Double>, recent: List<Double>, soundNight: List<Double>, soundRecent: List<Double>): Boolean {
+        if (night.size < 30 || recent.isEmpty()) return false
+        val median = night.sorted()[night.size / 2]
+        val felt = recent.average() > median * 3.0 + 0.5
+        val heard = soundNight.size >= 30 && soundRecent.isNotEmpty() &&
+            soundRecent.average() > soundNight.sorted()[soundNight.size / 2] * 3.0 + 1.0
+        return felt || heard
+    }
+
+    /**
+     * When a tracking session left running is long over: 30 min after its alarm, or 12 h after it started.
+     * Returns the time to record as its end, or null if it isn't stale yet (3 h of grace after the cutoff).
+     */
+    fun staleEnd(start: Long, alarmEnd: Long, now: Long): Long? {
+        val cutoff = if (alarmEnd > start) alarmEnd + 30 * 60_000L else start + 12 * 3_600_000L
+        return if (now < cutoff + 3 * 3_600_000L) null else minOf(now, cutoff)
+    }
+
+    /**
+     * Smart snooze (like Sleep Cycle's intelligent snooze): each snooze is half the time left before a deadline,
+     * so you're up by then. The deadline is the alarm's set time when it rang at least 5 min early (smart wake
+     * window), otherwise 30 min after it first rang (15, 8, 4, 2, 1 min). Returns 0 when no snooze is left.
+     */
+    fun smartSnoozeMin(firstRing: Long, setTime: Long, now: Long): Int {
+        val deadline = if (setTime - firstRing >= 5 * 60_000L) setTime else firstRing + 30 * 60_000L
+        val left = deadline - now
+        if (left < 30_000L) return 0
+        return ((left / 2 + 59_999L) / 60_000L).toInt().coerceIn(1, 15)
+    }
+
+    /**
+     * Snore nudge: buzz once snoring has filled at least 10 s of each of the last 2 minutes, at most every 10 min,
+     * and not in the first 20 min after tracking starts (while falling asleep).
+     */
+    fun shouldNudge(snoreSecs: List<Double>, start: Long, lastNudge: Long, now: Long): Boolean {
+        if (now - start < 20 * 60_000L || now - lastNudge < 10 * 60_000L || snoreSecs.size < 2) return false
+        return snoreSecs.takeLast(2).all { it >= 10.0 }
+    }
+
+    /** Weekday (0 = Sunday) of the evening a bedtime belongs to; a 00:30 bedtime belongs to the evening before. */
+    fun eveningDow(t: Long, tz: TimeZone = TimeZone.getDefault()): Int {
+        val c = Calendar.getInstance(tz)
+        c.timeInMillis = t - 12 * 3_600_000L
+        return c.get(Calendar.DAY_OF_WEEK) - 1
+    }
+
+    /** A mono 16-bit PCM WAV file. */
+    fun wav(pcm: ShortArray, rate: Int): ByteArray {
+        val data = pcm.size * 2
+        val b = ByteBuffer.allocate(44 + data).order(ByteOrder.LITTLE_ENDIAN)
+        b.put("RIFF".toByteArray()); b.putInt(36 + data); b.put("WAVE".toByteArray())
+        b.put("fmt ".toByteArray()); b.putInt(16); b.putShort(1); b.putShort(1); b.putInt(rate); b.putInt(rate * 2); b.putShort(2); b.putShort(16)
+        b.put("data".toByteArray()); b.putInt(data)
+        for (v in pcm) b.putShort(v)
+        return b.array()
+    }
+}

@@ -1,0 +1,30 @@
+Nightwise privacy policy
+
+Nightwise keeps your sleep data on your phone. It has no internet access, no accounts, no ads and no analytics, and it never sends your data to the developer or anyone else.
+
+What Nightwise stores on your phone
+• The nights you log or track: bed and wake times, time to fall asleep, wakings, morning ratings, energy check-ins, sleep notes and naps.
+• Movement during tracked nights, from the phone's motion sensor.
+• If you turn on "Listen while I sleep": a summary of the sounds heard (snoring, talking, coughs, movement) and, if you keep recordings, short audio clips of those moments. Sound is analysed on the phone. Clips are kept for your latest 14 tracked nights and you can delete them at any time.
+• Your alarms, settings, commitments, experiments and questionnaire answers (including the sleep apnoea check).
+• Files you import from Sleep Cycle.
+
+Health Connect
+If you allow it, Nightwise reads sleep sessions (including sleep stages and past data) from Health Connect, so it can learn your sleep need and body clock from apps such as Samsung Health. If you turn on "Save nights I track here", nights recorded by Nightwise are written to Health Connect so your other apps can use them. Nightwise uses this data only to provide its sleep tracking, insights and planning, never for advertising, and doesn't transfer it to anyone. You can change these permissions in Health Connect at any time.
+
+Permissions
+Notifications (alarms and reminders), exact alarms (so alarms ring on time), full-screen alarms (to show the alarm on the lock screen), motion sensors and a foreground service (to track overnight), microphone (only if you turn on listening), and starting after a restart (to keep alarms set).
+
+Backups and deleting your data
+Nightwise keeps 14 daily backups on the phone. If Android's own phone backup is on, it includes your journal and settings but never the sound recordings. You can export a copy (Journal → Your data → Copy backup), and delete everything with Journal → Your data → Delete everything, or by uninstalling the app.
+
+Children
+Nightwise is not directed at children under 13.
+
+Not medical advice
+Nightwise is a wellness tool. It doesn't diagnose or treat any condition.
+
+Changes and contact
+If this policy changes, the new version will be shown here and on the Google Play listing. Questions: use the developer email address on Nightwise's Google Play listing.
+
+Last updated 1 December 2026.

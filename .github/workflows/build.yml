@@ -1,0 +1,112 @@
+name: Build Nightwise
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # The GitHub runner already has the Android SDK installed; Gradle downloads any missing parts itself.
+      - name: Accept Android SDK licences
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+
+      # Installs Gradle directly, so the build works even if the gradle wrapper files didn't upload.
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+
+      - name: Find the project folder
+        run: |
+          f=$(find . -name settings.gradle.kts -not -path './.git/*' | head -n 1)
+          if [ -z "$f" ]; then
+            echo "::error::settings.gradle.kts was not found. The project files may not have uploaded. Files in the repository:"
+            find . -maxdepth 3 -not -path './.git*' | head -n 100
+            exit 1
+          fi
+          dir=$(dirname "$f")
+          echo "Project folder: $dir"
+          echo "PROJECT_DIR=$dir" >> "$GITHUB_ENV"
+
+      # Upload key for Google Play. Stored as repository secrets (Settings → Secrets and variables → Actions):
+      # NW_KEYSTORE_BASE64, NW_KEYSTORE_PASSWORD, NW_KEY_ALIAS, NW_KEY_PASSWORD.
+      # If they aren't set yet, a new key is made once and offered as the "upload-key" download, with the
+      # exact values to paste into those four secrets. After that every build is signed with the same key.
+      - name: Prepare the upload key
+        env:
+          KS_B64: ${{ secrets.NW_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.NW_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.NW_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.NW_KEY_PASSWORD }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/key"
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/key/upload.jks"
+            {
+              echo "NW_KEYSTORE_FILE=$RUNNER_TEMP/key/upload.jks"
+              echo "NW_KEYSTORE_PASSWORD=$KS_PASS"
+              echo "NW_KEY_ALIAS=$KEY_ALIAS"
+              echo "NW_KEY_PASSWORD=$KEY_PASS"
+            } >> "$GITHUB_ENV"
+            echo "Signing with the saved upload key."
+          else
+            pass=$(openssl rand -base64 24 | tr -dc 'A-Za-z0-9' | head -c 24)
+            keytool -genkeypair -v -keystore "$RUNNER_TEMP/key/upload.jks" -storetype JKS -alias upload \
+              -keyalg RSA -keysize 4096 -validity 10000 -storepass "$pass" -keypass "$pass" \
+              -dname "CN=Nightwise, O=Nightwise" > /dev/null 2>&1
+            mkdir -p "$RUNNER_TEMP/newkey"
+            cp "$RUNNER_TEMP/key/upload.jks" "$RUNNER_TEMP/newkey/upload.jks"
+            {
+              echo "A new Google Play upload key was made for this build."
+              echo "Add these four repository secrets (Settings > Secrets and variables > Actions > New repository secret),"
+              echo "then keep this file somewhere safe and delete the download from GitHub."
+              echo
+              echo "NW_KEYSTORE_PASSWORD = $pass"
+              echo "NW_KEY_ALIAS = upload"
+              echo "NW_KEY_PASSWORD = $pass"
+              echo "NW_KEYSTORE_BASE64 = (the whole contents of keystore-base64.txt)"
+            } > "$RUNNER_TEMP/newkey/README.txt"
+            base64 -w0 "$RUNNER_TEMP/key/upload.jks" > "$RUNNER_TEMP/newkey/keystore-base64.txt"
+            {
+              echo "NW_KEYSTORE_FILE=$RUNNER_TEMP/key/upload.jks"
+              echo "NW_KEYSTORE_PASSWORD=$pass"
+              echo "NW_KEY_ALIAS=upload"
+              echo "NW_KEY_PASSWORD=$pass"
+              echo "NEW_KEY=1"
+            } >> "$GITHUB_ENV"
+            echo "::warning::No upload key secrets found. A new key was made: download the 'upload-key' artifact and add it as secrets before publishing."
+          fi
+
+      - name: Build the app (test APK, release APK and Play Store bundle)
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: gradle assembleDebug assembleRelease bundleRelease --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nightwise-apk
+          path: '**/app/build/outputs/apk/debug/app-debug.apk'
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nightwise-release
+          path: |
+            **/app/build/outputs/bundle/release/app-release.aab
+            **/app/build/outputs/apk/release/app-release.apk
+            **/app/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: env.NEW_KEY == '1'
+        with:
+          name: upload-key
+          path: ${{ runner.temp }}/newkey/
+          retention-days: 7

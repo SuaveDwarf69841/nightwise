@@ -1,0 +1,75 @@
+// Offline tests for Logic.kt (pure Kotlin). Run: sh tools/kt-tests/run.sh
+import com.nightwise.app.AlarmSpec
+import com.nightwise.app.Logic
+import java.util.Calendar
+import java.util.TimeZone
+
+var failed = 0
+fun check(name: String, ok: Boolean, detail: String = "") { println((if (ok) "ok   " else "FAIL ") + name + (if (detail.isNotEmpty()) "  ($detail)" else "")); if (!ok) failed++ }
+fun at(tz: String, y: Int, mo: Int, d: Int, h: Int, mi: Int): Long { val c = Calendar.getInstance(TimeZone.getTimeZone(tz)); c.clear(); c.set(y, mo - 1, d, h, mi); return c.timeInMillis }
+fun local(tz: String, t: Long): String { val c = Calendar.getInstance(TimeZone.getTimeZone(tz)); c.timeInMillis = t
+    return String.format("%04d-%02d-%02d %02d:%02d", c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH), c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE)) }
+fun alarm(h: Int, m: Int, days: Set<Int> = emptySet(), on: Boolean = true) = AlarmSpec("a", h, m, days, "", on, 0, 9, "none", true, true)
+
+fun main() {
+    val per = "Australia/Perth"; val syd = "Australia/Sydney"; val lon = "Europe/London"
+    // Weekday alarm on a Friday morning after it rang → Monday 07:00
+    val wk = alarm(7, 0, setOf(1, 2, 3, 4, 5))
+    var t = Logic.occurrence(wk, at(per, 2026, 12, 4, 8, 0), TimeZone.getTimeZone(per))
+    check("weekday alarm skips the weekend", t != null && local(per, t) == "2026-12-07 07:00", local(per, t ?: 0))
+    // Same alarm before it rings today → today
+    t = Logic.occurrence(wk, at(per, 2026, 12, 4, 6, 30), TimeZone.getTimeZone(per))
+    check("rings later today if not yet passed", t != null && local(per, t) == "2026-12-04 07:00", local(per, t ?: 0))
+    // Daylight saving starts in Sydney on Sun 4 Oct 2026 (02:00 → 03:00): 07:00 stays 07:00 local
+    val daily = alarm(7, 0, (0..6).toSet())
+    t = Logic.occurrence(daily, at(syd, 2026, 10, 3, 8, 0), TimeZone.getTimeZone(syd))
+    check("07:00 stays 07:00 across a DST change", t != null && local(syd, t) == "2026-10-04 07:00" && (t - at(syd, 2026, 10, 3, 7, 0)) == 23 * 3_600_000L, local(syd, t ?: 0))
+    // After flying to London the same alarm is 07:00 London time
+    t = Logic.occurrence(daily, at(lon, 2026, 12, 4, 9, 0), TimeZone.getTimeZone(lon))
+    check("follows the new time zone", t != null && local(lon, t) == "2026-12-05 07:00", local(lon, t ?: 0))
+    // One-off alarm after it has passed → tomorrow; switched off → null
+    t = Logic.occurrence(alarm(6, 15), at(per, 2026, 12, 2, 7, 0), TimeZone.getTimeZone(per))
+    check("one-off alarm moves to tomorrow", t != null && local(per, t) == "2026-12-03 06:15", local(per, t ?: 0))
+    check("alarm that's off never rings", Logic.occurrence(alarm(6, 15, on = false), 0L) == null)
+    check("alarm with no valid day returns null", Logic.occurrence(alarm(6, 15, setOf(9)), at(per, 2026, 12, 2, 7, 0), TimeZone.getTimeZone(per)) == null)
+
+    // Smart alarm
+    val calm = List(40) { 1.0 }
+    check("light sleep when movement jumps", Logic.lightSleep(calm, listOf(5.0, 5.0, 5.0), emptyList(), emptyList()))
+    check("not light sleep when still", !Logic.lightSleep(calm, listOf(1.0, 1.2, 0.9), emptyList(), emptyList()))
+    check("needs 30 minutes of history", !Logic.lightSleep(List(20) { 1.0 }, listOf(9.0, 9.0, 9.0), emptyList(), emptyList()))
+    check("phone on the table: heard movement counts", Logic.lightSleep(List(40) { 0.02 }, listOf(0.02, 0.02, 0.02), List(40) { 0.5 }, listOf(4.0, 4.0, 4.0)))
+    check("phone on the table: quiet stays asleep", !Logic.lightSleep(List(40) { 0.02 }, listOf(0.02, 0.02, 0.02), List(40) { 0.5 }, listOf(0.6, 0.4, 0.5)))
+
+    // Stale tracking sessions
+    val h = 3_600_000L
+    check("session not stale an hour after the alarm", Logic.staleEnd(0, 8 * h, 9 * h) == null)
+    check("stale session ends 30 min after its alarm", Logic.staleEnd(0, 8 * h, 12 * h) == 8 * h + 30 * 60_000L)
+    check("no alarm: ends 12 h after starting", Logic.staleEnd(0, 0, 16 * h) == 12 * h)
+
+    // Bedtime weekday: 00:30 on Saturday belongs to Friday evening
+    check("00:30 Saturday is Friday's bedtime", Logic.eveningDow(at(per, 2026, 12, 5, 0, 30), TimeZone.getTimeZone(per)) == 5)
+    check("22:30 Sunday is Sunday's bedtime", Logic.eveningDow(at(per, 2026, 12, 6, 22, 30), TimeZone.getTimeZone(per)) == 0)
+
+    // Smart snooze: halves the time left; ends at the set time after an early (smart window) ring
+    val m = 60_000L
+    check("smart snooze from a normal ring: 15 min", Logic.smartSnoozeMin(0, 0, 0) == 15)
+    check("smart snooze sequence 15, 8, 4, 2, 1, none", listOf(0L, 15 * m, 23 * m, 27 * m, 29 * m, 30 * m).map { Logic.smartSnoozeMin(0, 0, it) } == listOf(15, 8, 4, 2, 1, 0),
+        listOf(0L, 15 * m, 23 * m, 27 * m, 29 * m, 30 * m).map { Logic.smartSnoozeMin(0, 0, it) }.toString())
+    check("rang 20 min early: snoozes until the set time", Logic.smartSnoozeMin(0, 20 * m, 0) == 10 && Logic.smartSnoozeMin(0, 20 * m, 19 * m) == 1 && Logic.smartSnoozeMin(0, 20 * m, 20 * m) == 0)
+    check("rang 2 min early counts as on time", Logic.smartSnoozeMin(0, 2 * m, 0) == 15)
+
+    // Snore nudge
+    check("nudge after 2 snoring minutes", Logic.shouldNudge(listOf(0.0, 12.0, 20.0), 0, 0, 30 * m))
+    check("no nudge for one snoring minute", !Logic.shouldNudge(listOf(0.0, 3.0, 20.0), 0, 0, 30 * m))
+    check("no nudge while falling asleep", !Logic.shouldNudge(listOf(20.0, 20.0), 0, 0, 15 * m))
+    check("no nudge within 10 min of the last", !Logic.shouldNudge(listOf(20.0, 20.0), 0, 25 * m, 30 * m))
+
+    // WAV header
+    val w = Logic.wav(ShortArray(8000) { (it % 100).toShort() }, 8000)
+    val le = { o: Int -> (w[o].toInt() and 255) or ((w[o + 1].toInt() and 255) shl 8) or ((w[o + 2].toInt() and 255) shl 16) or ((w[o + 3].toInt() and 255) shl 24) }
+    check("WAV header and size", String(w, 0, 4) == "RIFF" && String(w, 8, 4) == "WAVE" && w.size == 44 + 16000 && le(24) == 8000 && le(40) == 16000 && le(4) == 36 + 16000)
+
+    println(if (failed == 0) "KOTLIN TESTS OK" else "KOTLIN TESTS FAIL ($failed)")
+    if (failed > 0) System.exit(1)
+}

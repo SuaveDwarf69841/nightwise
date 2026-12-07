@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- SHA-256 of Leaf's signing certificate. -->
+    <string-array name="seedling_known_certs">
+        <item>6f57de191471addd8b7e650f85befa43c673d68bfb764e48982cadbedbb21e59</item>
+    </string-array>
+</resources>
