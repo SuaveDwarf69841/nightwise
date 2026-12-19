@@ -70,6 +70,18 @@ fun main() {
     val le = { o: Int -> (w[o].toInt() and 255) or ((w[o + 1].toInt() and 255) shl 8) or ((w[o + 2].toInt() and 255) shl 16) or ((w[o + 3].toInt() and 255) shl 24) }
     check("WAV header and size", String(w, 0, 4) == "RIFF" && String(w, 8, 4) == "WAVE" && w.size == 44 + 16000 && le(24) == 8000 && le(40) == 16000 && le(4) == 36 + 16000)
 
+    // Sleep sounds volume follows hearing; gentle alarm swells evenly in dB over 3 minutes.
+    check("volume 0 is silent, 100 is full, 50 is a quarter", Logic.soundGain(0) == 0.0 && Logic.soundGain(100) == 1.0 && Math.abs(Logic.soundGain(50) - 0.25) < 1e-9)
+    check("volume out of range is clamped", Logic.soundGain(-5) == 0.0 && Logic.soundGain(140) == 1.0)
+    val g0 = Logic.alarmGain(0); val g1 = Logic.alarmGain(60_000); val g2 = Logic.alarmGain(120_000); val g3 = Logic.alarmGain(180_000)
+    val db = { g: Float -> 20 * Math.log10(g.toDouble()) }
+    check("gentle alarm starts at a whisper (-45 dB)", Math.abs(db(g0) + 45) < 0.1, "%.1f dB".format(db(g0)))
+    check("gentle alarm rises 15 dB a minute", Math.abs(db(g1) - db(g0) - 15) < 0.1 && Math.abs(db(g2) - db(g1) - 15) < 0.1)
+    check("gentle alarm is full at 3 minutes and after", g3 == 1f && Logic.alarmGain(600_000) == 1f)
+    var prev = 0f; var mono = true; var maxStep = 0.0
+    for (ms in 0L..180_000L step 500L) { val g = Logic.alarmGain(ms); if (g < prev) mono = false; if (prev > 0) maxStep = maxOf(maxStep, db(g) - db(prev)); prev = g }
+    check("gentle alarm never jumps (≤0.2 dB per half-second step)", mono && maxStep <= 0.2, "%.3f dB".format(maxStep))
+
     println(if (failed == 0) "KOTLIN TESTS OK" else "KOTLIN TESTS FAIL ($failed)")
     if (failed > 0) System.exit(1)
 }

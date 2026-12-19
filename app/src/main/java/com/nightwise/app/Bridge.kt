@@ -54,6 +54,10 @@ class Bridge(private val act: MainActivity) {
     @JavascriptInterface
     fun playSleepSound(kind: String, volume: Int, minutes: Int) = SleepSounds.start(ctx, kind, volume, minutes)
 
+    /** Volume slider moved while a sound plays. */
+    @JavascriptInterface
+    fun setSleepSoundVolume(volume: Int) = SleepSounds.setVolume(volume)
+
     @JavascriptInterface
     fun stopSleepSound() = SleepSounds.stop(ctx)
 
@@ -216,6 +220,28 @@ class Bridge(private val act: MainActivity) {
     /** Saves a tracked night with its sleep stages ([[startMs, endMs, stage], …], Health Connect stage codes). */
     @JavascriptInterface
     fun hcWriteStages(start: Double, end: Double, id: String, stages: String) = act.healthWrite(start.toLong(), end.toLong(), id, stages)
+
+    /** Update status for copies installed from GitHub (see Updates.kt). */
+    @JavascriptInterface
+    fun updateInfo(): String = Updates.info(ctx)
+
+    /** "Check now": the result arrives through window.nwUpdate(). */
+    @JavascriptInterface
+    fun checkUpdate() = Updates.check(ctx, true) { act.runOnUiThread { act.jsUpdate() } }
+
+    @JavascriptInterface
+    fun setUpdateChecks(on: Boolean) = Updates.setEnabled(ctx, on)
+
+    @JavascriptInterface
+    fun openUpdate() = Updates.openDownload(ctx)
+
+    /** The live picture for the sleep screen: recent loudness, movement and recognised sounds. */
+    @JavascriptInterface
+    fun liveLevels(): String = Live.json()
+
+    /** Keeps the screen on (and dim) while the sleep screen is showing, like a bedside clock. */
+    @JavascriptInterface
+    fun keepScreenOn(on: Boolean) = act.keepScreenOn(on)
 
     /** Opens the privacy policy screen. */
     @JavascriptInterface

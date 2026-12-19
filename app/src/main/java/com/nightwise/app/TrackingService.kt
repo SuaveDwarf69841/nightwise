@@ -117,9 +117,9 @@ class TrackingService : Service(), SensorEventListener {
         val x = event.values[0]
         val y = event.values[1]
         val z = event.values[2]
-        if (have) acc += (abs(x - lx) + abs(y - ly) + abs(z - lz)).toDouble()
-        lx = x; ly = y; lz = z; have = true
         val now = System.currentTimeMillis()
+        if (have) { val d = abs(x - lx) + abs(y - ly) + abs(z - lz); acc += d.toDouble(); Live.move(d, now) }
+        lx = x; ly = y; lz = z; have = true
         if (now - minuteStart >= 60_000L) flushMinute(now)
     }
 
@@ -193,6 +193,7 @@ class TrackingService : Service(), SensorEventListener {
         val perType = HashMap<String, Int>()
         val an = SoundAnalyzer(object : SoundAnalyzer.Listener {
             override fun onEvent(type: String, startMs: Long, durMs: Long, loudDb: Double, clip: ShortArray?) {
+                Live.event(type, startMs)
                 var name = ""
                 // At most 40 clips a night, 15 of any one kind, so storage stays small (8 kHz, a few MB at most).
                 val used = perType[type] ?: 0
@@ -206,6 +207,7 @@ class TrackingService : Service(), SensorEventListener {
         analyzer = an
         p.edit().putBoolean("listening", true).apply()
         listening = true
+        Live.reset(); Live.listening = true
         val t = Thread {
             val min = AudioRecord.getMinBufferSize(SoundAnalyzer.RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
             val rec = try {
@@ -246,6 +248,7 @@ class TrackingService : Service(), SensorEventListener {
                         synchronized(an) { an.reset() }
                     }
                     synchronized(an) { an.frame(buf, t0 + frames * 50L) }
+                    Live.frame(buf)
                     frames++
                     if (frames % 1200L == 0L) { t0 = System.currentTimeMillis(); frames = 0 } // re-anchor once a minute
                 }
@@ -263,6 +266,7 @@ class TrackingService : Service(), SensorEventListener {
 
     override fun onDestroy() {
         listening = false
+        Live.listening = false
         audioThread?.join(500)
         audioThread = null
         sm?.unregisterListener(this)

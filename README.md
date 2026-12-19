@@ -4,11 +4,13 @@ A sleep and circadian-rhythm app that learns your body clock as you add nights.
 
 ## Features
 
+- **Sleep screen:** while tracking, a dim bedside clock with your alarm and wake-up window, a live waveform of what the phone hears (or movement it feels), labels when it picks out snoring, talking or a cough, and a knob you slide up to wake up and stop tracking.
+
 - **Alarm clock (Alarms tab):**
   - **Alarms:** as many as you like, each with repeat days, a label, and on/off switches.
   - **Snooze:** off, 5, 9 or 15 minutes, or **smart** (like Sleep Cycle's intelligent snooze): each snooze is half the time left, so after an early smart-window ring you're up by your set time, and otherwise within 30 minutes (15, 8, 4, 2, 1 min).
-  - **Sound:** gentle rising (with a sunrise screen) or full volume, with or without vibration.
-  - **Turning it off:** optionally solve 1 or 3 sums before it stops.
+  - **Sound:** gentle (starts at a whisper and swells evenly in loudness to full over 3 minutes, with a sunrise screen; vibration joins after 1½ minutes) or full volume, with or without vibration.
+  - **Turning it off:** slide the button up (so a sleepy tap can't stop it), or optionally solve sums, shake or type a phrase.
   - **Smart wake window:** with sleep tracking on, it rings up to 15, 30 or 45 minutes early, at a light moment.
   - **Follow my plan:** the alarm moves with your body clock's ideal wake time.
   - **Reliability:** alarms ring whether or not tracking is on, survive restarts, and go quiet after 15 minutes if nobody answers.
@@ -142,6 +144,7 @@ The workspace this was written in has no Android SDK, so the project hasn't been
 2. The included workflow (`.github/workflows/build.yml`) builds the app on every push.
 3. Open the repository's **Actions** tab, open the latest run and download **nightwise-apk**.
 4. Unzip it and open `app-debug.apk` on your phone. Android will ask you to allow installs from that source.
+5. Or, once releases are set up (see Updates), download `nightwise.apk` from the repository's **Releases** page.
 
 **B. Android Studio**
 
@@ -150,6 +153,18 @@ The workspace this was written in has no Android SDK, so the project hasn't been
 3. Press Run.
 
 If a build fails, copy the error log and send it to Claude.
+
+## Updates
+
+Copies installed from GitHub find out about new versions themselves:
+
+1. Raise `versionCode` and `versionName` in `app/build.gradle.kts`, describe the changes in `store/release-notes.txt` (the first line is the short summary the app shows) and push to the main branch.
+2. The workflow builds the app and, because the version is new, publishes a GitHub release `v<versionName>` with `nightwise.apk` and `update.json`.
+3. Installed copies check `update.json` from the latest release at most twice a day (Journal → Your data → **Check for updates** checks straight away). When it names a higher `versionCode`, a notification and a banner on Tonight offer **Download update**; Android installs it over the old copy and keeps all data.
+
+Releases are only published from builds signed with the saved upload key (the four `NW_` secrets), because Android only installs an update signed with the same key as the copy on the phone. The test APK is signed with that key too, so either APK can update the other. A copy that was installed from an earlier build signed with a different key has to be replaced once: copy a backup (Journal → Copy backup), uninstall, install the new APK from the Releases page and restore the backup.
+
+Copies installed from Google Play never check; Play delivers their updates.
 
 ## Permissions and why they're needed
 
@@ -164,13 +179,15 @@ If a build fails, copy the error log and send it to Claude.
 | Foreground service (microphone, media playback) | Listening and bedtime sounds keep running with the screen off |
 | Health Connect: sleep (read/write, past data) | Importing sleep from other apps, and saving tracked nights if you turn that on |
 
-The app has **no internet permission**. Your sleep data stays on the phone. You can save a copy with Journal → Copy backup.
+The app's only internet use is the update check (copies installed from GitHub only; Play copies never check). Your sleep data stays on the phone. You can save a copy with Journal → Copy backup.
 
 ## Project layout
 
 - `web/index.html`: the app's interface and all the sleep modelling. You can also open it in a browser. After changing it, run `./sync-web.sh` to copy it into `app/src/main/assets/`.
 - `app/src/main/java/com/nightwise/app/` contains the native parts:
   - `TrackingService`: overnight motion recording and the smart-alarm trigger
+  - `Updates`: checks GitHub for a newer version (copies not from Google Play)
+  - `Live`: the last few seconds of sound and movement, for the sleep screen's live waveform (memory only, never saved)
   - `AlarmActivity`: the lock-screen alarm
   - `Alarm` / `Bedtime`: scheduling
   - `Bridge`: the functions the interface calls
@@ -204,6 +221,7 @@ Kept in one place so new features don't collide. A PendingIntent is identified b
 | 7 | Missed alarm | AlarmActivity.kt |
 | 8 | "Log last night?" | Receivers.kt (QuickLogReceiver) |
 | 9 | Sleep sounds playing | SleepSounds.kt |
+| 11 | New version available | Updates.kt |
 
 The tracking notification (ID 1) also covers listening; on Android 14+ the service runs as type health|microphone when listening is on.
 
@@ -220,6 +238,7 @@ The tracking notification (ID 1) also covers listening; on Android 14+ the servi
 | 41 | Broadcast | Light nudge schedule |
 | 50 | Broadcast | Next alarm (AlarmReceiver) |
 | 51 | Activity | Next alarm-clock info → app |
+| 80 | Activity | Update notification → APK download |
 | 52 | Broadcast | Upcoming-alarm notice schedule |
 | 53 | Broadcast | Upcoming notice "Dismiss now" |
 | 54 | Activity | Upcoming notice → app |

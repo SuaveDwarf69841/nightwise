@@ -10,8 +10,8 @@ android {
         applicationId = "com.nightwise.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 58
-        versionName = "1.1.1"
+        versionCode = 60
+        versionName = "1.2.1"
     }
     // Release signing: the upload key comes from environment variables (set as GitHub secrets by the workflow).
     // Without them the release build is left unsigned and the debug build still works.
@@ -27,6 +27,8 @@ android {
         }
     }
     buildTypes {
+        // The test build is signed with the same key when it's available, so either APK updates the other.
+        debug { signingConfigs.findByName("upload")?.let { signingConfig = it } }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

@@ -15,6 +15,7 @@ class App : Application() {
         const val CH_TRACK = "tracking"
         const val CH_ALARM = "alarm"
         const val CH_BED = "bedtime"
+        const val CH_UPDATE = "updates"
 
         fun createChannels(ctx: Context) {
             val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -28,6 +29,9 @@ class App : Application() {
             nm.createNotificationChannel(alarm)
             nm.createNotificationChannel(
                 NotificationChannel(CH_BED, "Bedtime reminders", NotificationManager.IMPORTANCE_DEFAULT)
+            )
+            nm.createNotificationChannel(
+                NotificationChannel(CH_UPDATE, "App updates", NotificationManager.IMPORTANCE_LOW)
             )
         }
     }

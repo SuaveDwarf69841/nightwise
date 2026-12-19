@@ -35,8 +35,10 @@ class PrivacyActivity : ComponentActivity() {
 
     companion object {
         const val POLICY = "Nightwise privacy policy\n\n" +
-            "Nightwise keeps your sleep data on your phone. It has no internet access, no accounts, no ads and no analytics, " +
-            "and it never sends your data to the developer or anyone else.\n\n" +
+            "Nightwise keeps your sleep data on your phone. It has no accounts, no ads and no analytics, " +
+            "and it never sends your data to the developer or anyone else. Its only use of the internet is checking for updates: " +
+            "a copy installed from GitHub (not from Google Play) asks GitHub, at most twice a day, whether a newer version exists. " +
+            "That request carries nothing about you or your sleep, and you can turn it off in Journal → Your data.\n\n" +
             "What Nightwise stores on your phone\n" +
             "• The nights you log or track: bed and wake times, time to fall asleep, wakings, morning ratings, energy check-ins, sleep notes and naps.\n" +
             "• Movement during tracked nights, from the phone's motion sensor.\n" +
@@ -50,7 +52,7 @@ class PrivacyActivity : ComponentActivity() {
             "You can change these permissions in Health Connect at any time.\n\n" +
             "Permissions\n" +
             "Notifications (alarms and reminders), exact alarms (so alarms ring on time), full-screen alarms (to show the alarm on the lock screen), " +
-            "motion sensors and a foreground service (to track overnight), microphone (only if you turn on listening), and starting after a restart (to keep alarms set).\n\n" +
+            "motion sensors and a foreground service (to track overnight), microphone (only if you turn on listening), starting after a restart (to keep alarms set), and internet (only to check GitHub for updates, on copies not installed from Google Play).\n\n" +
             "Backups and deleting your data\n" +
             "Nightwise keeps 14 daily backups on the phone. If Android's own phone backup is on, it includes your journal and settings but never the sound recordings. " +
             "You can export a copy (Journal → Your data → Copy backup), and delete everything with Journal → Your data → Delete everything, or by uninstalling the app.\n\n" +

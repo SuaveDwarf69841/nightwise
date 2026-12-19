@@ -5,6 +5,8 @@
         android:knownCerts="@array/seedling_known_certs" />
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Only to check GitHub for a newer version (copies not installed from Google Play). -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

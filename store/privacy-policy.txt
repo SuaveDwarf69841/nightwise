@@ -1,6 +1,6 @@
 Nightwise privacy policy
 
-Nightwise keeps your sleep data on your phone. It has no internet access, no accounts, no ads and no analytics, and it never sends your data to the developer or anyone else.
+Nightwise keeps your sleep data on your phone. It has no accounts, no ads and no analytics, and it never sends your data to the developer or anyone else. Its only use of the internet is checking for updates: a copy installed from GitHub (not from Google Play) asks GitHub, at most twice a day, whether a newer version exists. That request carries nothing about you or your sleep, and you can turn it off in Journal → Your data.
 
 What Nightwise stores on your phone
 • The nights you log or track: bed and wake times, time to fall asleep, wakings, morning ratings, energy check-ins, sleep notes and naps.
@@ -13,7 +13,7 @@ Health Connect
 If you allow it, Nightwise reads sleep sessions (including sleep stages and past data) from Health Connect, so it can learn your sleep need and body clock from apps such as Samsung Health. If you turn on "Save nights I track here", nights recorded by Nightwise are written to Health Connect so your other apps can use them. Nightwise uses this data only to provide its sleep tracking, insights and planning, never for advertising, and doesn't transfer it to anyone. You can change these permissions in Health Connect at any time.
 
 Permissions
-Notifications (alarms and reminders), exact alarms (so alarms ring on time), full-screen alarms (to show the alarm on the lock screen), motion sensors and a foreground service (to track overnight), microphone (only if you turn on listening), and starting after a restart (to keep alarms set).
+Notifications (alarms and reminders), exact alarms (so alarms ring on time), full-screen alarms (to show the alarm on the lock screen), motion sensors and a foreground service (to track overnight), microphone (only if you turn on listening), starting after a restart (to keep alarms set), and internet (only to check GitHub for updates, on copies not installed from Google Play).
 
 Backups and deleting your data
 Nightwise keeps 14 daily backups on the phone. If Android's own phone backup is on, it includes your journal and settings but never the sound recordings. You can export a copy (Journal → Your data → Copy backup), and delete everything with Journal → Your data → Delete everything, or by uninstalling the app.
@@ -27,4 +27,4 @@ Nightwise is a wellness tool. It doesn't diagnose or treat any condition.
 Changes and contact
 If this policy changes, the new version will be shown here and on the Google Play listing. Questions: use the developer email address on Nightwise's Google Play listing.
 
-Last updated 1 December 2026.
+Last updated 20 December 2026.

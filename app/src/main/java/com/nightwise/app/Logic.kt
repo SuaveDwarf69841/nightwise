@@ -31,6 +31,22 @@ data class AlarmSpec(
 )
 
 object Logic {
+    /** Volume slider (0..100) to loudness. Hearing is logarithmic, so a straight slider puts nearly all the change in
+     *  the bottom quarter; squaring it spreads quiet, bedtime-level sounds across most of the slider. */
+    fun soundGain(percent: Int): Double { val p = percent.coerceIn(0, 100) / 100.0; return p * p }
+
+    /** How long a gentle alarm takes to reach full volume. */
+    const val GENTLE_RAMP_MS = 180_000L
+
+    /** Gentle alarm volume [ms] after it starts ringing: rises evenly in loudness (dB), from a whisper at -45 dB
+     *  to full over [rampMs]. A straight amplitude ramp sounds as if it jumps in the first seconds and then barely
+     *  changes; an even rise in dB sounds like a steady, slow swell. */
+    fun alarmGain(ms: Long, rampMs: Long = GENTLE_RAMP_MS): Float {
+        if (ms >= rampMs) return 1f
+        val db = -45.0 + 45.0 * (ms.coerceAtLeast(0L).toDouble() / rampMs)
+        return Math.pow(10.0, db / 20).toFloat()
+    }
+
     /**
      * Next time [a] rings strictly after [from], in wall-clock time of [tz] (so 7:00 stays 7:00 across daylight
      * saving and after travelling). Null if it's off or no day in the next 9 matches.

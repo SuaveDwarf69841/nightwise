@@ -15,6 +15,7 @@ import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.os.Handler
 import android.os.Looper
 import android.os.VibrationEffect
@@ -23,6 +24,7 @@ import android.os.VibratorManager
 import android.text.InputType
 import android.text.format.DateFormat
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
@@ -41,7 +43,8 @@ class AlarmActivity : ComponentActivity(), SensorEventListener {
     private var player: MediaPlayer? = null
     private var vibrator: Vibrator? = null
     private val handler = Handler(Looper.getMainLooper())
-    private var volume = 0.05f
+    private var volume = Logic.alarmGain(0)
+    private var ringStart = 0L
     private var sunriseAnim: ValueAnimator? = null
     private var spec: AlarmSpec? = null
     private val startedAt = System.currentTimeMillis()
@@ -169,7 +172,32 @@ class AlarmActivity : ComponentActivity(), SensorEventListener {
                 sm = getSystemService(SensorManager::class.java)
                 sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { sm?.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
             }
-            else -> up.text = "I'm up"
+            else -> {
+                // Like Sleep Cycle: slide the button up to turn the alarm off, so a sleepy tap can't do it by accident.
+                // Screen readers still activate it with a double tap.
+                up.text = "↑  Slide up to turn off"
+                up.contentDescription = "Turn off alarm"
+                var startY = 0f
+                up.setOnTouchListener { v, e ->
+                    when (e.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> { startY = e.rawY; v.isPressed = true; true }
+                        MotionEvent.ACTION_MOVE -> {
+                            val dy = (e.rawY - startY).coerceAtMost(0f)
+                            v.translationY = dy
+                            v.alpha = 1f - (-dy / (root.height * 0.35f)).coerceIn(0f, 0.6f)
+                            true
+                        }
+                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                            v.isPressed = false
+                            val far = -(e.rawY - startY) > root.height * 0.22f
+                            if (far && e.actionMasked == MotionEvent.ACTION_UP) v.performClick()
+                            else v.animate().translationY(0f).alpha(1f).setDuration(200).start()
+                            true
+                        }
+                        else -> false
+                    }
+                }
+            }
         }
         up.setOnClickListener {
             if (mode == "phrase") {
@@ -228,7 +256,7 @@ class AlarmActivity : ComponentActivity(), SensorEventListener {
             Color.parseColor("#0B1418"), Color.parseColor("#2A2238"),
             Color.parseColor("#7A3B3A"), Color.parseColor("#B8583A")
         )
-        sunrise.duration = if (gentle) 90_000L else 3_000L
+        sunrise.duration = if (gentle) Logic.GENTLE_RAMP_MS else 3_000L
         sunrise.addUpdateListener { anim ->
             root.setBackgroundColor(anim.animatedValue as Int)
             val lp = window.attributes
@@ -297,13 +325,15 @@ class AlarmActivity : ComponentActivity(), SensorEventListener {
             } catch (_: Exception) { }
         }
         if (gentle) {
+            // A slow, even swell to full volume over three minutes (small steps, so it never jumps).
+            ringStart = SystemClock.elapsedRealtime()
             handler.postDelayed(object : Runnable {
                 override fun run() {
-                    volume = (volume + 0.05f).coerceAtMost(1f)
+                    volume = Logic.alarmGain(SystemClock.elapsedRealtime() - ringStart)
                     player?.setVolume(volume, volume)
-                    if (volume < 1f) handler.postDelayed(this, 3000L)
+                    if (volume < 1f) handler.postDelayed(this, 500L)
                 }
-            }, 3000L)
+            }, 500L)
         }
         if (vibrate) {
             handler.postDelayed({
@@ -315,7 +345,7 @@ class AlarmActivity : ComponentActivity(), SensorEventListener {
                 }
                 vibrator = v
                 v?.vibrate(VibrationEffect.createWaveform(longArrayOf(0L, 500L, 1000L), 0))
-            }, if (gentle) 30_000L else 0L)
+            }, if (gentle) 90_000L else 0L)
         }
     }
 

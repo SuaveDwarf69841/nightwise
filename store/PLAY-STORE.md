@@ -12,7 +12,7 @@ Everything Play Console asks for, in the order it asks. Assets are in this folde
 3. Push again (or re-run the workflow). From now on every release bundle is signed with the same upload key.
 4. In Play Console, use **Play App Signing** (the default). Google keeps the app signing key; you only ever use the upload key.
 
-Version: `versionName 1.1.1`, `versionCode 58`. Raise `versionCode` in `app/build.gradle.kts` for every upload.
+Version: `versionName 1.2.1`, `versionCode 60`. Raise `versionCode` in `app/build.gradle.kts` for every upload.
 
 ## 2. Privacy policy URL
 
@@ -31,6 +31,7 @@ Nightwise is a sleep tracker and smart alarm clock that learns how you sleep and
 
 TRACK YOUR SLEEP
 • Put your phone on the mattress, or on the bedside table with listening on.
+• A dim bedside sleep screen shows the time, your alarm and a live picture of the sounds it hears. Slide up to wake.
 • See your night as a sleep curve: deep, light and awake, with snoring and sounds marked.
 • Air conditioners and fans are recognised as background noise and ignored.
 • Wear a Galaxy Watch or other watch? Its stages are combined with what your phone heard.
@@ -41,7 +42,7 @@ WAKE UP GENTLY
 • Smart alarm rings at a light moment inside a 15, 30 or 45-minute window.
 • Sunrise screen and slowly rising sound.
 • Smart snooze gets shorter each time, so you're still up on time.
-• Turn it off by tapping, solving sums, shaking or typing a phrase.
+• Turn it off by sliding up, solving sums, shaking or typing a phrase.
 • Reliability checklist makes sure alarms ring on every phone.
 
 KNOW YOUR SLEEP TYPE
@@ -69,7 +70,7 @@ MORE
 • Home-screen widget.
 
 PRIVATE BY DESIGN
-Nightwise has no accounts, no ads and no internet access. Your nights, sounds and answers stay on your phone.
+Nightwise has no accounts, no ads and no analytics, and never sends your data anywhere. Your nights, sounds and answers stay on your phone.
 
 Nightwise is a wellness app and does not diagnose or treat any condition.
 
@@ -95,6 +96,10 @@ Nightwise is a wellness app and does not diagnose or treat any condition.
 | Government app | No |
 | Financial features | None |
 | Health apps | Health & fitness → **Sleep management**. Not a medical device |
+
+### Internet permission
+
+The app declares `INTERNET` only for the GitHub update check in `Updates.kt`. Installs from Google Play are detected (installer `com.android.vending`) and never check or download anything, so the Play build complies with the Device and Network Abuse policy (no updates outside Play).
 
 ### Data safety
 

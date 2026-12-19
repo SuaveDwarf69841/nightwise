@@ -40,6 +40,13 @@ class SleepSounds : Service() {
 
         val KINDS = setOf("pink", "brown", "white", "rain", "ocean", "fan")
 
+        /** Loudness the generator is heading for (0..1, already on the hearing curve); changed live by the volume slider. */
+        @Volatile var gain = Logic.soundGain(45)
+            private set
+
+        /** The volume slider moved: takes effect within a tenth of a second, smoothly, without restarting the sound. */
+        fun setVolume(volume: Int) { gain = Logic.soundGain(volume) }
+
         fun start(ctx: Context, kind: String, volume: Int, minutes: Int) {
             if (kind !in KINDS) return
             val i = Intent(ctx, SleepSounds::class.java).putExtra("kind", kind)
@@ -68,7 +75,7 @@ class SleepSounds : Service() {
             return START_NOT_STICKY
         }
         val k = intent.getStringExtra("kind") ?: "pink"
-        val vol = intent.getIntExtra("vol", 45) / 100f
+        gain = Logic.soundGain(intent.getIntExtra("vol", 45))
         val mins = intent.getIntExtra("min", 30)
         until = if (mins > 0) System.currentTimeMillis() + mins * 60_000L else 0L
         fadeOutAt = until
@@ -79,7 +86,7 @@ class SleepSounds : Service() {
         thread?.join(500)
         stopNow = false
         run = true
-        thread = Thread { play(k, vol) }.also { it.name = "nightwise-sleepsounds"; it.isDaemon = true; it.start() }
+        thread = Thread { play(k) }.also { it.name = "nightwise-sleepsounds"; it.isDaemon = true; it.start() }
         return START_NOT_STICKY
     }
 
@@ -108,7 +115,8 @@ class SleepSounds : Service() {
     }
 
     /** Generates audio in 100 ms blocks; fades in over 4 s and out over the last few minutes (or 1.5 s on Stop). */
-    private fun play(k: String, vol: Float) {
+    private fun play(k: String) {
+        var vol = gain
         val min = AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val track = try {
             AudioTrack.Builder()
@@ -141,7 +149,11 @@ class SleepSounds : Service() {
                     if (now > fo - fadeLen) g *= (fo - now).toDouble() / fadeLen
                 }
                 if (stopNow) break
+                val target = gain
+                val vFrom = vol
                 for (i in block.indices) {
+                    // Glide to a new slider position across this block so there's no click.
+                    val vv = vFrom + (target - vFrom) * (i + 1) / block.size
                     val w = rnd.nextDouble() * 2 - 1
                     b0 = .99886 * b0 + w * .0555179; b1 = .99332 * b1 + w * .0750759; b2 = .969 * b2 + w * .153852
                     b3 = .8665 * b3 + w * .3104856; b4 = .55 * b4 + w * .5329522; b5 = -.7616 * b5 - w * .016898
@@ -156,9 +168,10 @@ class SleepSounds : Service() {
                         "fan" -> { lp += aFan * (pink - lp); lp2 += aFan * (lp - lp2); lp2 * 2.2 + 0.02 * sin(2 * PI * 98.0 * sec) * (1 + 0.1 * sin(2 * PI * 0.7 * sec)) }
                         else -> pink
                     }
-                    block[i] = (v.coerceIn(-1.0, 1.0) * vol * g * 0.9 * 32767).toInt().toShort()
+                    block[i] = (v.coerceIn(-1.0, 1.0) * vv * g * 0.9 * 32767).toInt().toShort()
                     t++
                 }
+                vol = target
                 track.write(block, 0, block.size)
             }
             if (stopNow) { // short fade on Stop

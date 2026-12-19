@@ -308,6 +308,18 @@ class MainActivity : ComponentActivity() {
             { sendJs("nwHealthPerm", JSONObject().put("write", false).toString()) })
     }
 
+    fun jsUpdate() { if (::web.isInitialized) web.evaluateJavascript("window.nwUpdate&&window.nwUpdate()", null) }
+
+    fun keepScreenOn(on: Boolean) {
+        runOnUiThread {
+            if (on) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            val lp = window.attributes
+            lp.screenBrightness = if (on) 0.02f else android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+            window.attributes = lp
+        }
+    }
+
     /** Prints the page (the report overlay; print CSS hides the rest) or saves it as a PDF via Android's print screen. */
     fun printPage(title: String) {
         runOnUiThread {
@@ -349,5 +361,6 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         if (::web.isInitialized) web.evaluateJavascript("window.nwResume&&window.nwResume()", null)
+        Updates.check(this, false) { runOnUiThread { if (::web.isInitialized) web.evaluateJavascript("window.nwUpdate&&window.nwUpdate()", null) } }
     }
 }

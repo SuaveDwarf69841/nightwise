@@ -7,6 +7,9 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # Needed to publish a release, which is how installed copies learn there's a new version.
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v5
 
@@ -110,3 +113,38 @@ jobs:
           name: upload-key
           path: ${{ runner.temp }}/newkey/
           retention-days: 7
+
+      # A new version (versionName in app/build.gradle.kts) on the main branch becomes a GitHub release with
+      # nightwise.apk and update.json. Copies installed from GitHub check update.json and offer the download.
+      # Only builds signed with the saved key are released: Android installs an update over the old copy only
+      # when both are signed with the same key.
+      - name: Publish the new version as an update
+        if: env.NEW_KEY != '1' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        working-directory: ${{ env.PROJECT_DIR }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          code=$(sed -n 's/.*versionCode *= *\([0-9][0-9]*\).*/\1/p' app/build.gradle.kts | head -n 1)
+          name=$(sed -n 's/.*versionName *= *"\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n 1)
+          tag="v$name"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "Version $name is already released; raise versionName and versionCode to publish an update."
+            exit 0
+          fi
+          mkdir -p "$RUNNER_TEMP/rel"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/rel/nightwise.apk"
+          notes_file=store/release-notes.txt
+          [ -f "$notes_file" ] || { echo "Nightwise $name" > "$RUNNER_TEMP/notes.txt"; notes_file="$RUNNER_TEMP/notes.txt"; }
+          python3 - "$code" "$name" "$notes_file" "$RUNNER_TEMP/rel/update.json" <<'PY'
+          import json, sys
+          code, name, notes, out = sys.argv[1:]
+          first = open(notes, encoding='utf-8').read().strip().splitlines()[0]
+          json.dump({"versionCode": int(code), "versionName": name, "notes": first}, open(out, "w"))
+          PY
+          gh release create "$tag" "$RUNNER_TEMP/rel/nightwise.apk" "$RUNNER_TEMP/rel/update.json" \
+            --title "Nightwise $name" --notes-file "$notes_file" --latest
+          echo "Released Nightwise $name (versionCode $code)."
+
+      - name: Explain why no update was published
+        if: env.NEW_KEY == '1'
+        run: echo "::warning::No update was released because the build isn't signed with a saved key. Add the four NW_ secrets from the 'upload-key' download, then push again."
