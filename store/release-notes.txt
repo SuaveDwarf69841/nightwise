@@ -1,3 +1,8 @@
-Sleep reports saved as PDF from your phone now restore properly.
-- Restore backup reads sleep report PDFs from Chrome and Android's Save as PDF, including reports that span several pages.
-- Export backup file saves everything as a CSV in Sleep Cycle's layout, and a copy is saved in Downloads → Nightwise every day.
+Watch alarm, Quick Settings tile, heart-rate stages and a simpler Tonight screen.
+- Alarm on your watch: install nightwise-watch.apk on a Wear OS watch and it buzzes with the alarm; turn off or snooze from your wrist.
+- Watch heart rate, HRV, blood oxygen and breathing sharpen sleep stages, and Tonight shows how well you recovered.
+- Quick Settings tile starts or stops tracking, and tracking can start by itself when you plug in after lights-out.
+- Tracking restarts if Android stops it overnight, and any gaps are shown on the night.
+- Nights no longer show twice in Samsung Health when the watch syncs later.
+- Your journal is kept in the app's own storage, so big histories no longer run out of space.
+- Tonight is decluttered: energy and today's timing fold away, and week and progress moved to Rhythm.
