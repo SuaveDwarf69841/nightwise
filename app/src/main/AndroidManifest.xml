@@ -115,6 +115,7 @@
         <receiver android:name=".QuickLogReceiver" android:exported="false" />
         <receiver android:name=".TrackingWatchdog" android:exported="false" />
         <receiver android:name=".AutoTrackReceiver" android:exported="false" />
+        <receiver android:name=".WatchNudgeReceiver" android:exported="false" />
         <service
             android:name=".TrackTile"
             android:exported="true"

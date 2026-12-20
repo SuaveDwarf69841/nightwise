@@ -123,6 +123,15 @@ fun main() {
     check("once tonight is handled, wait for tomorrow", local(per, c) == "2026-12-05 22:00", local(per, c))
     c = Logic.autoCheckAt(at(syd, 2026, 10, 3, 23, 0), 22, 30, at(syd, 2026, 10, 3, 22, 30), TimeZone.getTimeZone(syd))
     check("lights-out stays put across a DST change", local(syd, c) == "2026-10-04 22:30", local(syd, c))
+    // Bedtime buzz on the watch: the next lights-out
+    var nb = Logic.nextBedAfter(at(per, 2026, 12, 4, 15, 0), 22, 0, pt)
+    check("bedtime buzz: tonight's lights-out", local(per, nb) == "2026-12-04 22:00", local(per, nb))
+    nb = Logic.nextBedAfter(at(per, 2026, 12, 4, 22, 0), 22, 0, pt)
+    check("bedtime buzz: once it's gone off, tomorrow's", local(per, nb) == "2026-12-05 22:00", local(per, nb))
+    nb = Logic.nextBedAfter(at(per, 2026, 12, 4, 23, 0), 0, 30, pt)
+    check("bedtime buzz: a lights-out after midnight", local(per, nb) == "2026-12-05 00:30", local(per, nb))
+    nb = Logic.nextBedAfter(at(syd, 2026, 10, 3, 23, 0), 22, 30, TimeZone.getTimeZone(syd))
+    check("bedtime buzz: stays put across a DST change", local(syd, nb) == "2026-10-04 22:30", local(syd, nb))
     // Watch heart rate averaged into 5-minute bins for the sleep curve
     val h0 = 1_000_000_000_000L; val m5 = 300_000L
     val hb = Logic.binMeans(listOf(h0 to 50.0, h0 + 60_000 to 54.0, h0 + m5 * 2 + 1 to 61.0, h0 + m5 * 2 + 2 to 300.0, h0 - 1 to 70.0, h0 + m5 * 3 to 80.0), h0, h0 + m5 * 3)

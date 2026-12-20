@@ -29,7 +29,7 @@ class MainActivity : ComponentActivity() {
         root.addView(moon, LinearLayout.LayoutParams((28 * dp).toInt(), (28 * dp).toInt()))
 
         val text = TextView(this)
-        text.text = "Your watch buzzes when your Nightwise alarm rings. Turn it off or snooze it here."
+        text.text = "Your watch buzzes when your Nightwise alarm rings, and gently at lights-out if you turn that on in the phone app."
         text.textSize = 14f
         text.setTextColor(Color.parseColor("#F2EAD0"))
         text.gravity = Gravity.CENTER

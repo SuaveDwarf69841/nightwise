@@ -183,6 +183,19 @@ object Logic {
         return c.timeInMillis
     }
 
+    /** The first lights-out at [h]:[m] (wall-clock time in [tz]) after [now]: when the watch's bedtime buzz goes off. */
+    fun nextBedAfter(now: Long, h: Int, m: Int, tz: TimeZone = TimeZone.getDefault()): Long {
+        val c = Calendar.getInstance(tz)
+        c.timeInMillis = bedAtOrBefore(now, h, m, tz)
+        c.add(Calendar.DAY_OF_YEAR, 1)
+        c.set(Calendar.HOUR_OF_DAY, h)
+        c.set(Calendar.MINUTE, m)
+        return c.timeInMillis
+    }
+
+    /** How late the bedtime buzz may still go off (e.g. after the phone was off at lights-out). */
+    const val NUDGE_LATE_MS = 20 * 60_000L
+
     /**
      * Start tracking on charge: when to look next. Inside the window after tonight's lights-out (and if tonight
      * isn't [handledBed] already) every [AUTO_STEP_MS]; otherwise at the next lights-out.
