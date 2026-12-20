@@ -1,8 +1,4 @@
-Watch alarm, Quick Settings tile, heart-rate stages and a simpler Tonight screen.
-- Alarm on your watch: install nightwise-watch.apk on a Wear OS watch and it buzzes with the alarm; turn off or snooze from your wrist.
-- Watch heart rate, HRV, blood oxygen and breathing sharpen sleep stages, and Tonight shows how well you recovered.
-- Quick Settings tile starts or stops tracking, and tracking can start by itself when you plug in after lights-out.
-- Tracking restarts if Android stops it overnight, and any gaps are shown on the night.
-- Nights no longer show twice in Samsung Health when the watch syncs later.
-- Your journal is kept in the app's own storage, so big histories no longer run out of space.
-- Tonight is decluttered: energy and today's timing fold away, and week and progress moved to Rhythm.
+New home screen widget, a bedtime tap on your watch and a Monday summary of your week.
+- Home screen widget shows tonight's lights-out, your alarm, sleep debt and last night's score.
+- Your watch gives two soft taps at lights-out (turn it on in Phone features; needs the Nightwise watch app).
+- Each Monday, Tonight shows your week in sleep with one tip for the week ahead, plus an optional notification.
