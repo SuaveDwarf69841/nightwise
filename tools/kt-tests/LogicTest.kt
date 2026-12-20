@@ -89,6 +89,17 @@ fun main() {
     check("a 1 h nap inside our night doesn't count", !Logic.coveredByOther(0, 8 * hr, 2 * hr, 3 * hr))
     check("a separate night doesn't count", !Logic.coveredByOther(0, 8 * hr, 20 * hr, 28 * hr))
     check("empty sessions never count", !Logic.coveredByOther(0, 0, 0, 8 * hr) && !Logic.coveredByOther(0, 8 * hr, 5 * hr, 5 * hr))
+    // Journal file: atomic save, falls back to the previous copy, refuses broken text
+    val dir = java.nio.file.Files.createTempDirectory("nwj").toFile(); val jf = java.io.File(dir, "journal.json")
+    check("no journal yet reads as empty", Logic.readJournal(jf) == "")
+    val big = "{\"nights\":[" + (1..20000).joinToString(",") { "{\"id\":\"n$it\",\"note\":\"ünïcode ☾\"}" } + "]}"
+    check("large journal saves and reads back exactly", Logic.writeJournal(jf, big) && Logic.readJournal(jf) == big, "${big.length} chars")
+    check("second save keeps the first as .bak", Logic.writeJournal(jf, "{\"v\":2}") && Logic.readJournal(jf) == "{\"v\":2}" && java.io.File(dir, "journal.json.bak").readText() == big)
+    check("empty or cut-short text is refused", !Logic.writeJournal(jf, "") && !Logic.writeJournal(jf, "{\"nights\":[") && Logic.readJournal(jf) == "{\"v\":2}")
+    jf.writeText("{\"nights\":[{\"id\""); check("a damaged journal falls back to .bak", Logic.readJournal(jf) == big)
+    jf.delete(); check("a missing journal falls back to .bak", Logic.readJournal(jf) == big)
+    check("no temp file left behind", !java.io.File(dir, "journal.json.tmp").exists())
+    dir.deleteRecursively()
 
     println(if (failed == 0) "KOTLIN TESTS OK" else "KOTLIN TESTS FAIL ($failed)")
     if (failed > 0) System.exit(1)

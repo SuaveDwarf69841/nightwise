@@ -175,6 +175,13 @@ class Bridge(private val act: MainActivity) {
         }
     }
 
+    /** The journal (nights, check-ins, settings) as JSON, kept in the app's own files instead of the WebView's 5 MB storage. */
+    @JavascriptInterface
+    fun loadData(): String = synchronized(Store) { Logic.readJournal(Store.journalFile(ctx)) }
+
+    @JavascriptInterface
+    fun saveData(json: String): Boolean = synchronized(Store) { Logic.writeJournal(Store.journalFile(ctx), json) }
+
     /** Daily automatic backup into the app's private storage; keeps the newest 14. */
     @JavascriptInterface
     fun saveBackup(json: String) {

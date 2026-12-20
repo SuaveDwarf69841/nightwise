@@ -13,6 +13,9 @@ object Store {
         ctx.getSharedPreferences("nightwise", Context.MODE_PRIVATE)
 
     private fun file(ctx: Context) = File(ctx.filesDir, "session.csv")
+
+    /** The whole journal the web UI keeps (see Bridge.loadData / saveData). */
+    fun journalFile(ctx: Context) = File(ctx.filesDir, "journal.json")
     private fun soundFile(ctx: Context) = File(ctx.filesDir, "sound.csv")
 
     /** Sleep-sound clips live in filesDir/clips/<session start>/; the newest 14 nights are kept. */

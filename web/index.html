@@ -316,13 +316,31 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const pearson=(a,b)=>{const ma=mean(a),mb=mean(b);let n=0,x=0,y=0;a.forEach((v,i)=>{n+=(v-ma)*(b[i]-mb);x+=(v-ma)**2;y+=(b[i]-mb)**2});return x&&y?n/Math.sqrt(x*y):0};
 
 /* ---------- storage ---------- */
-function loadLocal(){dataVer++;try{const j=JSON.parse(localStorage.getItem(K)||'null');if(j&&Array.isArray(j.nights))S=Object.assign(S,j)}catch(e){}}
+// On the phone the journal is kept in a file in the app's own storage (no 5 MB WebView limit). localStorage then keeps
+// only a small summary of each night (bed, wake, latency, mood) for Leaf. In a browser everything stays in localStorage.
+let nativeOk=false;
+const nStore=()=>!!(window.Android&&window.Android.isNative&&window.Android.loadData&&window.Android.saveData);
+const fullCopy=o=>!!(o&&Array.isArray(o.nights)&&!o.slim);
+function slimCopy(){return JSON.stringify({slim:1,updated:S.updated||0,nights:S.nights.map(n=>({bed:n.bed,wake:n.wake,lat:n.lat,mood:n.mood}))})}
+function persist(){const js=JSON.stringify(S);
+ if(nativeOk){try{if(window.Android.saveData(js)){try{localStorage.setItem(K,slimCopy())}catch(e){}return true}}catch(e){}}
+ try{localStorage.setItem(K,js);return true}catch(e){return false}}
+function loadLocal(){dataVer++;let ls=null;try{ls=JSON.parse(localStorage.getItem(K)||'null')}catch(e){}
+ if(!nStore()){if(fullCopy(ls))S=Object.assign(S,ls);return}
+ let nv=null;try{nv=JSON.parse(window.Android.loadData()||'null')}catch(e){}
+ let j=fullCopy(nv)?nv:null;
+ if(fullCopy(ls)&&(!j||(ls.updated||0)>(j.updated||0)))j=ls; // first run after this update, or a save the file missed
+ if(!j&&ls&&ls.slim&&ls.nights&&ls.nights.length){try{const L=JSON.parse(window.Android.listBackups()||'[]');const b=L[0]&&JSON.parse(window.Android.readBackup(L[0].name)||'null');if(fullCopy(b))j=Object.assign(b,{updated:Date.now()})}catch(e){}} // journal file lost: newest daily backup
+ if(j&&j!==nv){const js=JSON.stringify(j);try{nativeOk=!!window.Android.saveData(js)&&window.Android.loadData()===js}catch(e){nativeOk=false}} // copy across; only switch once it reads back identical
+ else nativeOk=true;
+ if(j)S=Object.assign(S,j);
+ if(nativeOk&&fullCopy(ls)){try{localStorage.setItem(K,slimCopy())}catch(e){}}}
 // stamp existing nights once, after load (needs settings, so runs after loadLocal)
-function stampAfterLoad(){try{if(stampTz())localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
+function stampAfterLoad(){try{if(stampTz())persist()}catch(e){}}
 let localWarned=false;
 function autoBackup(){if(!NAT||!window.Android.saveBackup)return;try{const last=+(localStorage.getItem('nw.lastBackup')||0);if(Date.now()-last<12*H)return;window.Android.saveBackup(JSON.stringify(backupObj()));if(window.Android.saveToDownloads&&S.nights.length&&!S.sample){try{window.Android.saveToDownloads(exportName(),exportCsv())}catch(e){}}localStorage.setItem('nw.lastBackup',String(Date.now()))}catch(e){}}
 function forget(ids){S.tomb=(S.tomb||[]).concat(ids.filter(Boolean)).slice(-6000)}
-function save(){S.updated=Date.now();dataVer++;stampTz();setTimeout(autoBackup,2000);try{localStorage.setItem(K,JSON.stringify(S))}catch(e){if(!localWarned&&!dbCol){localWarned=true;toast('This browser is out of space: copy a backup from Journal')}}flush();refresh()}
+function save(){S.updated=Date.now();dataVer++;stampTz();setTimeout(autoBackup,2000);if(!persist()&&!localWarned&&!dbCol){localWarned=true;toast('This browser is out of space: copy a backup from Journal')}flush();refresh()}
 // Account storage: nights are split across several records (150 nights each) so years of history fit.
 let dbCol=null,lastW={},lastChunks=0;const CH=150;
 let allowEmpty=false,remoteSeen=null;
@@ -346,7 +364,7 @@ async function readRemote(col){const snap=await col.doc('state').get();
 async function flush(){if(!dbCol)return;if(writing){again=true;return}writing=true;
  try{// pick up anything another device saved since we last synced
   const st=await dbCol.doc('state').get();const ru=st.exists?((st.data()||{}).updated||0):0;
-  if(st.exists&&ru!==remoteSeen){const r=await readRemote(dbCol);if(r){mergeRemote(r,false);lastChunks=Math.max(lastChunks,r.chunks||0);try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}setTimeout(refresh,0)}}
+  if(st.exists&&ru!==remoteSeen){const r=await readRemote(dbCol);if(r){mergeRemote(r,false);lastChunks=Math.max(lastChunks,r.chunks||0);persist();setTimeout(refresh,0)}}
   const ns=[...S.nights].sort((a,b)=>a.wake-b.wake),k=Math.ceil(ns.length/CH);
   if(!ns.length&&lastChunks>0&&!allowEmpty){writing=false;return} // safety: an automatic save never wipes stored nights
   allowEmpty=false;
@@ -360,7 +378,7 @@ const setSync=t=>{$('#sync').textContent=t};
 let pullWanted=false,pulling=false,liveUnsub=null;
 async function pull(){if(!dbCol||pulling)return;if(writing){pullWanted=true;return}pulling=true;
  try{const r=await readRemote(dbCol);if(r&&(r.updated||0)!==remoteSeen){const before=S.nights.length;mergeRemote(r,false);remoteSeen=r.updated||0;lastChunks=Math.max(lastChunks,r.chunks||0);
-  try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}refresh();const d=S.nights.length-before;toast(d>0?`${d} night${d>1?'s':''} added from your other device`:'Updated from your other device')}}catch(e){}
+  persist();refresh();const d=S.nights.length-before;toast(d>0?`${d} night${d>1?'s':''} added from your other device`:'Updated from your other device')}}catch(e){}
  pulling=false}
 function live(){if(!dbCol||liveUnsub||!dbCol.doc('state').onSnapshot)return;
  try{liveUnsub=dbCol.doc('state').onSnapshot(snap=>{if(!snap.exists||(snap.metadata&&snap.metadata.hasPendingWrites))return;const d=snap.data()||{};if(d.updated&&d.updated!==remoteSeen)pull()},()=>{liveUnsub=null})}catch(e){}}
@@ -371,7 +389,7 @@ async function connect(){
   const remote=await readRemote(col);clearTimeout(timer);
   if(remote){lastChunks=remote.chunks||0;remoteSeen=remote.updated||0;
    if(S.sample&&!remote.sample&&remote.nights.length){S.nights=[];S.checks=[];S.sample=false}
-   mergeRemote(remote,(remote.updated||0)>(S.updated||0));try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}refresh()}
+   mergeRemote(remote,(remote.updated||0)>(S.updated||0));persist();refresh()}
   dbCol=col;
   if(S.nights.length||S.checks.length||remote){lastW={};await flush()}
   else setSync('Saved to your account');
@@ -2058,7 +2076,7 @@ $('#tClips').onchange=()=>{S.settings.keepClips=$('#tClips').checked;save()};
 $('#tNudge').onchange=()=>{S.settings.nudge=$('#tNudge').checked;save()};
 $('#tNo').onclick=()=>$('#trackDlg').close();
 $('#tGo').onclick=()=>{const on=$('#tAlarm').checked,w=+$('#tWin').value;S.settings.smart=on;S.settings.win=w;try{window.Android.setListen&&window.Android.setListen(!!S.settings.listen&&micState()==='granted',S.settings.keepClips!==false);window.Android.setSnoreNudge&&window.Android.setSnoreNudge(!!S.settings.nudge)}catch(x){}const end=trackEnd();
- if(on){if(trackAl)trackAl.a.win=w;else{const d=new Date(end);alarms().push({id:'a'+Date.now().toString(36),h:d.getHours(),m:d.getMinutes(),days:[],label:'Tonight',on:true,win:w,snooze:9,chal:'none',sound:'gentle',vib:true})}S.updated=Date.now();try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}syncAlarms(M)}
+ if(on){if(trackAl)trackAl.a.win=w;else{const d=new Date(end);alarms().push({id:'a'+Date.now().toString(36),h:d.getHours(),m:d.getMinutes(),days:[],label:'Tonight',on:true,win:w,snooze:9,chal:'none',sound:'gentle',vib:true})}S.updated=Date.now();persist();syncAlarms(M)}
  try{window.Android.startTracking(on?end:0,w)}catch(e){toast('Could not start tracking');return}$('#trackDlg').close();save();smHidden=false;refresh();setTimeout(openSleepMode,50)};
 $('#lightOn').onchange=()=>{S.settings.lightOn=$('#lightOn').checked;save()};
 $('#remOn').onchange=$('#remLead').onchange=()=>{S.settings.rem={on:$('#remOn').checked,lead:+$('#remLead').value};save()};
@@ -2072,7 +2090,7 @@ window.nwResume=()=>{pullAlarms();refresh();hcAutoSync();drawUpdate();if(NAT&&!s
 loadLocal();stampAfterLoad();refresh();formFill(null);
 const ro=new ResizeObserver(()=>M&&drawCurve(M));ro.observe($('#curveFig'));
 setInterval(()=>{if(document.visibilityState==='visible')refresh()},5*60e3);
-if(window.__NW_TEST__)window.__nw={S:()=>S,model:()=>M,fmtN:v=>fmtN(v),curve:n=>nightCurve(n),analyze:s=>analyzeMotion(s),load:d=>{dataVer++;S={nights:d.nights||[],checks:d.checks||[],active:null,settings:Object.assign({fixedWake:'',onboarded:true},d.settings||{}),alarms:d.alarms||[],seed:d.seed||null,routine:{},exps:d.exps||[],sample:false,updated:1}},build:()=>build(),qual:()=>{const m=build(),Q=qualities(m);return m.N.map(x=>[Q.has(x.id)?Q.get(x.id).s:null,x.q])}};
+if(window.__NW_TEST__)window.__nw={S:()=>S,save:()=>save(),sample:()=>sample(),csv:()=>exportCsv(),model:()=>M,fmtN:v=>fmtN(v),curve:n=>nightCurve(n),analyze:s=>analyzeMotion(s),load:d=>{dataVer++;S={nights:d.nights||[],checks:d.checks||[],active:null,settings:Object.assign({fixedWake:'',onboarded:true},d.settings||{}),alarms:d.alarms||[],seed:d.seed||null,routine:{},exps:d.exps||[],sample:false,updated:1}},build:()=>build(),qual:()=>{const m=build(),Q=qualities(m);return m.N.map(x=>[Q.has(x.id)?Q.get(x.id).s:null,x.q])}};
 connect();drawUpdate();if(S.settings.sndVol!=null)$('#sndVol').value=S.settings.sndVol;
 if(!S.settings.onboarded&&!S.nights.length){introI=0;drawIntro();try{$('#introDlg').showModal()}catch(e){}}
 }
