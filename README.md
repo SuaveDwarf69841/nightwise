@@ -179,7 +179,7 @@ Copies installed from Google Play never check; Play delivers their updates.
 | Foreground service (microphone, media playback) | Listening and bedtime sounds keep running with the screen off |
 | Health Connect: sleep (read/write, past data) | Importing sleep from other apps, and saving tracked nights if you turn that on |
 
-The app's only internet use is the update check (copies installed from GitHub only; Play copies never check). Your sleep data stays on the phone. You can save a copy with Journal → Copy backup.
+The app's only internet use is the update check (copies installed from GitHub only; Play copies never check). Your sleep data stays on the phone. You can save a backup file with Journal → Export backup file, and a daily copy is kept in Downloads › Nightwise.
 
 ## Project layout
 

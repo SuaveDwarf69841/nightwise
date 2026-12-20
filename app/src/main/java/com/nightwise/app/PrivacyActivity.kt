@@ -55,7 +55,7 @@ class PrivacyActivity : ComponentActivity() {
             "motion sensors and a foreground service (to track overnight), microphone (only if you turn on listening), starting after a restart (to keep alarms set), and internet (only to check GitHub for updates, on copies not installed from Google Play).\n\n" +
             "Backups and deleting your data\n" +
             "Nightwise keeps 14 daily backups on the phone. If Android's own phone backup is on, it includes your journal and settings but never the sound recordings. " +
-            "You can export a copy (Journal → Your data → Copy backup), and delete everything with Journal → Your data → Delete everything, or by uninstalling the app.\n\n" +
+            "You can export a backup file (Journal → Your data → Export backup file; a daily copy is also kept in Downloads › Nightwise), and delete everything with Journal → Your data → Delete everything, or by uninstalling the app.\n\n" +
             "Children\n" +
             "Nightwise is not directed at children under 13.\n\n" +
             "Not medical advice\n" +

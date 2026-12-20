@@ -188,6 +188,45 @@ class Bridge(private val act: MainActivity) {
         } catch (_: Exception) { }
     }
 
+    /** Opens Android's save screen for an export file. The result comes back through window.nwSaved. */
+    @JavascriptInterface
+    fun saveFile(name: String, text: String) = act.saveFile(name.replace(Regex("[^A-Za-z0-9._-]"), "_").take(80), text)
+
+    /**
+     * Daily copy of the export in Downloads/Nightwise, which survives uninstalling the app.
+     * Keeps the newest 7 of the files this install wrote. Android 10 and later only (no storage permission needed).
+     */
+    @JavascriptInterface
+    fun saveToDownloads(name: String, text: String): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < 29) return false
+        if (!Regex("^nightwise-backup-\\d{4}-\\d{2}-\\d{2}\\.csv$").matches(name)) return false
+        return try {
+            val res = ctx.contentResolver
+            val coll = android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI
+            val dir = android.os.Environment.DIRECTORY_DOWNLOADS + "/Nightwise/"
+            val proj = arrayOf(android.provider.MediaStore.MediaColumns._ID, android.provider.MediaStore.MediaColumns.DISPLAY_NAME)
+            val sel = android.provider.MediaStore.MediaColumns.RELATIVE_PATH + "=?"
+            val mine = ArrayList<Pair<Long, String>>()
+            res.query(coll, proj, sel, arrayOf(dir), null)?.use { c ->
+                while (c.moveToNext()) mine.add(c.getLong(0) to (c.getString(1) ?: ""))
+            }
+            val same = mine.firstOrNull { it.second == name }
+            val uri = if (same != null) android.content.ContentUris.withAppendedId(coll, same.first) else {
+                val v = android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name)
+                    put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "text/csv")
+                    put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, dir)
+                }
+                res.insert(coll, v) ?: return false
+            }
+            res.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) } ?: return false
+            mine.filter { it.second.startsWith("nightwise-backup-") && it.second != name }
+                .sortedByDescending { it.second }.drop(6)
+                .forEach { try { res.delete(android.content.ContentUris.withAppendedId(coll, it.first), null, null) } catch (_: Exception) { } }
+            true
+        } catch (_: Exception) { false }
+    }
+
     @JavascriptInterface
     fun listBackups(): String {
         val arr = org.json.JSONArray()

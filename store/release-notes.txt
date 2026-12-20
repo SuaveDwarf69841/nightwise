@@ -1,3 +1,4 @@
-Bring back your nights after a reinstall, from Health Connect.
-- Importing from Health Connect now also restores the nights Nightwise saved there itself, with their sleep stages.
-- When your watch recorded the same night, the watch's version is kept.
+Backups you can keep: export a file, and get nights back from a sleep report.
+- Export backup file (Journal → Your data) saves everything as a CSV in Sleep Cycle's layout. Restore backup reads it back in full.
+- A copy of the backup file is saved in Downloads → Nightwise every day, so it survives uninstalling the app.
+- Restore backup can read a Nightwise sleep report saved as a PDF, and brings back each night's times, ratings, wakings, snoring and tags.

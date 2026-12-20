@@ -96,6 +96,28 @@ class MainActivity : ComponentActivity() {
         fileCallback = null
     }
 
+    private var pendingSave: String? = null
+    private val createDoc = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        val text = pendingSave
+        pendingSave = null
+        if (uri == null || text == null) { sendJs("nwSaved", JSONObject().put("ok", false).put("cancelled", true).toString()); return@registerForActivityResult }
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val ok = try {
+                contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) } != null
+            } catch (_: Exception) { false }
+            sendJs("nwSaved", JSONObject().put("ok", ok).put("name", fileName(uri)).toString())
+        }
+    }
+
+    /** Lets the person choose where to save an export file (Downloads, Google Drive, ...), then writes [text] there. */
+    fun saveFile(name: String, text: String) = runOnUiThread {
+        pendingSave = text
+        try { createDoc.launch(name) } catch (_: Exception) {
+            pendingSave = null
+            sendJs("nwSaved", JSONObject().put("ok", false).toString())
+        }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
