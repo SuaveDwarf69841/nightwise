@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Nightwise</string>
+    <!-- Lets the phone app find watches that have Nightwise installed. -->
+    <string-array name="android_wear_capabilities" translatable="false">
+        <item>nightwise_watch</item>
+    </string-array>
+</resources>
