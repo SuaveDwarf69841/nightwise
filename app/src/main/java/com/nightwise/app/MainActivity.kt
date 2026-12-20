@@ -375,6 +375,34 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Overnight heart and breathing data for the given nights, read quietly (never shows a permission screen); replies through nwVitals. */
+    fun healthVitals(windows: String) {
+        runOnUiThread {
+            if (!Health.available(this)) return@runOnUiThread
+            lifecycleScope.launch {
+                val result = try {
+                    val client = Health.client(this@MainActivity)
+                    val granted = client.permissionController.getGrantedPermissions()
+                    if (Health.VITALS.none { granted.contains(it) }) JSONObject().put("ok", true).put("granted", false).toString()
+                    else Health.readVitals(client, granted, windows)
+                } catch (e: Exception) {
+                    Health.error(e.message ?: "unknown error")
+                }
+                sendJs("nwVitals", result)
+            }
+        }
+    }
+
+    /** Asks Health Connect for heart and breathing data; replies through nwVitalsPerm. */
+    fun healthAskVitals() {
+        runOnUiThread {
+            val no = JSONObject().put("granted", false).toString()
+            if (!Health.available(this)) { sendJs("nwVitalsPerm", no); return@runOnUiThread }
+            afterHealthPerms = { g -> sendJs("nwVitalsPerm", JSONObject().put("granted", Health.VITALS.any { g.contains(it) }).toString()) }
+            try { healthPerms.launch(Health.VITALS + Health.READ) } catch (_: Exception) { afterHealthPerms = null; sendJs("nwVitalsPerm", no) }
+        }
+    }
+
     fun healthWrite(start: Long, end: Long, id: String, stages: String = "[]") {
         runOnUiThread {
             if (!Health.available(this)) return@runOnUiThread

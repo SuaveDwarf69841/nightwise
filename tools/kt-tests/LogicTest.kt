@@ -123,6 +123,11 @@ fun main() {
     check("once tonight is handled, wait for tomorrow", local(per, c) == "2026-12-05 22:00", local(per, c))
     c = Logic.autoCheckAt(at(syd, 2026, 10, 3, 23, 0), 22, 30, at(syd, 2026, 10, 3, 22, 30), TimeZone.getTimeZone(syd))
     check("lights-out stays put across a DST change", local(syd, c) == "2026-10-04 22:30", local(syd, c))
+    // Watch heart rate averaged into 5-minute bins for the sleep curve
+    val h0 = 1_000_000_000_000L; val m5 = 300_000L
+    val hb = Logic.binMeans(listOf(h0 to 50.0, h0 + 60_000 to 54.0, h0 + m5 * 2 + 1 to 61.0, h0 + m5 * 2 + 2 to 300.0, h0 - 1 to 70.0, h0 + m5 * 3 to 80.0), h0, h0 + m5 * 3)
+    check("heart rate bins: averages, gaps are 0, junk and outside samples ignored", hb.toList() == listOf(52, 0, 61), hb.toList().toString())
+    check("heart rate bins: a partial last bin counts, empty night gives none", Logic.binMeans(emptyList(), h0, h0 + m5 + 1).size == 2 && Logic.binMeans(emptyList(), h0, h0).isEmpty())
 
     println(if (failed == 0) "KOTLIN TESTS OK" else "KOTLIN TESTS FAIL ($failed)")
     if (failed > 0) System.exit(1)

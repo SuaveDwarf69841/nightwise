@@ -198,6 +198,23 @@ object Logic {
         return c.timeInMillis
     }
 
+    /**
+     * Watch heart-rate samples (time ms, bpm) averaged into [stepMs] bins from [start] to [end], rounded to whole bpm,
+     * 0 where a bin has no samples. Samples outside the night or outside 25..230 bpm are ignored. At most 400 bins.
+     */
+    fun binMeans(samples: List<Pair<Long, Double>>, start: Long, end: Long, stepMs: Long = 300_000L): IntArray {
+        if (end <= start || stepMs <= 0) return IntArray(0)
+        val n = ((end - start + stepMs - 1) / stepMs).coerceAtMost(400L).toInt()
+        val sum = DoubleArray(n); val cnt = IntArray(n)
+        for ((t, v) in samples) {
+            if (t < start || t >= end || v.isNaN() || v < 25.0 || v > 230.0) continue
+            val i = ((t - start) / stepMs).toInt()
+            if (i >= n) continue
+            sum[i] += v; cnt[i]++
+        }
+        return IntArray(n) { if (cnt[it] > 0) Math.round(sum[it] / cnt[it]).toInt() else 0 }
+    }
+
     /** A mono 16-bit PCM WAV file. */
     fun wav(pcm: ShortArray, rate: Int): ByteArray {
         val data = pcm.size * 2
