@@ -360,6 +360,7 @@ class MainActivity : ComponentActivity() {
                 try {
                     val client = Health.client(this@MainActivity)
                     val granted = client.permissionController.getGrantedPermissions()
+                    try { Health.reconcile(client, packageName) } catch (_: Exception) { }
                     if (granted.contains(Health.READ)) sendJs("nwHealthSync", Health.readAll(client, granted, days.coerceIn(1, 60).toLong()))
                 } catch (_: Exception) { }
             }
@@ -373,15 +374,33 @@ class MainActivity : ComponentActivity() {
                 try {
                     val client = Health.client(this@MainActivity)
                     if (client.permissionController.getGrantedPermissions().contains(Health.WRITE)) {
-                        Health.write(client, start, end, id, stages)
+                        Health.write(client, packageName, start, end, id, stages)
                     }
                 } catch (_: Exception) { }
             }
         }
     }
 
+    private var reconciledAt = 0L
+
+    /**
+     * The watch's night often reaches Health Connect after Nightwise saved its own, which made Samsung Health
+     * show two nights. Each time the app opens (at most every 20 min), drop Nightwise's copy of any night the
+     * watch now covers. Silent: it never asks for permission.
+     */
+    private fun reconcileHealth() {
+        val now = System.currentTimeMillis()
+        if (now - reconciledAt < 20 * 60_000L) return
+        reconciledAt = now
+        if (!Health.available(this)) return
+        lifecycleScope.launch {
+            try { Health.reconcile(Health.client(this@MainActivity), packageName) } catch (_: Exception) { }
+        }
+    }
+
     override fun onResume() {
         super.onResume()
+        reconcileHealth()
         if (::web.isInitialized) web.evaluateJavascript("window.nwResume&&window.nwResume()", null)
         Updates.check(this, false) { runOnUiThread { if (::web.isInitialized) web.evaluateJavascript("window.nwUpdate&&window.nwUpdate()", null) } }
     }

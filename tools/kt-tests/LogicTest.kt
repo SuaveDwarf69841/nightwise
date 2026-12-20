@@ -82,6 +82,14 @@ fun main() {
     for (ms in 0L..180_000L step 500L) { val g = Logic.alarmGain(ms); if (g < prev) mono = false; if (prev > 0) maxStep = maxOf(maxStep, db(g) - db(prev)); prev = g }
     check("gentle alarm never jumps (≤0.2 dB per half-second step)", mono && maxStep <= 0.2, "%.3f dB".format(maxStep))
 
+    // A watch night synced later replaces Nightwise's copy in Health Connect; a nap or the evening before doesn't.
+    val hr = 3_600_000L
+    check("watch night covering ours counts as a duplicate", Logic.coveredByOther(0, 8 * hr, hr / 2, 8 * hr + hr / 4))
+    check("watch night covering half of ours counts", Logic.coveredByOther(0, 8 * hr, 4 * hr, 12 * hr))
+    check("a 1 h nap inside our night doesn't count", !Logic.coveredByOther(0, 8 * hr, 2 * hr, 3 * hr))
+    check("a separate night doesn't count", !Logic.coveredByOther(0, 8 * hr, 20 * hr, 28 * hr))
+    check("empty sessions never count", !Logic.coveredByOther(0, 0, 0, 8 * hr) && !Logic.coveredByOther(0, 8 * hr, 5 * hr, 5 * hr))
+
     println(if (failed == 0) "KOTLIN TESTS OK" else "KOTLIN TESTS FAIL ($failed)")
     if (failed > 0) System.exit(1)
 }
