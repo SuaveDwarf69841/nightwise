@@ -93,6 +93,7 @@ class BootReceiver : BroadcastReceiver() {
         Bedtime.schedule(context)
         LightNudge.schedule(context)
         Alarms.reschedule(context)
+        AutoTrack.schedule(context)
     }
 
     companion object {

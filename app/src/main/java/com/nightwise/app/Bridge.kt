@@ -20,15 +20,12 @@ class Bridge(private val act: MainActivity) {
 
     @JavascriptInterface
     fun startTracking(alarmEnd: Double, windowMin: Int) {
-        val end = alarmEnd.toLong()
-        Store.startSession(ctx, end, windowMin)
-        try { ContextCompat.startForegroundService(ctx, Intent(ctx, TrackingService::class.java)) } catch (_: Exception) { Store.markStopped(ctx) }
+        TrackingService.start(ctx, alarmEnd.toLong(), windowMin)
     }
 
     @JavascriptInterface
     fun stopTracking(): String {
-        Store.markStopped(ctx)
-        ctx.stopService(Intent(ctx, TrackingService::class.java))
+        TrackingService.stop(ctx)
         return Store.endSession(ctx)
     }
 
@@ -41,6 +38,14 @@ class Bridge(private val act: MainActivity) {
             .putInt("remLead", leadMin)
             .apply()
         Bedtime.schedule(ctx)
+        AutoTrack.schedule(ctx)
+    }
+
+    /** Start tracking by itself when the phone goes on charge after the planned lights-out. */
+    @JavascriptInterface
+    fun setAutoTrack(on: Boolean) {
+        Store.prefs(ctx).edit().putBoolean("autoTrack", on).apply()
+        AutoTrack.schedule(ctx)
     }
 
     /** Per-weekday extras, e.g. {"0":{"x":30,"why":"..."}} keyed by the evening's weekday (0 = Sunday). */

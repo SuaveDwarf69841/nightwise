@@ -121,6 +121,43 @@ object Logic {
         return c.get(Calendar.DAY_OF_WEEK) - 1
     }
 
+    /** How long after the planned lights-out plugging in the phone still starts tracking by itself. */
+    const val AUTO_WINDOW_MS = 4 * 3_600_000L
+
+    /** How often to look for the charger inside that window. */
+    const val AUTO_STEP_MS = 5 * 60_000L
+
+    /** The latest lights-out at [h]:[m] (wall-clock time in [tz]) at or before [now]. */
+    fun bedAtOrBefore(now: Long, h: Int, m: Int, tz: TimeZone = TimeZone.getDefault()): Long {
+        val c = Calendar.getInstance(tz)
+        c.timeInMillis = now
+        c.set(Calendar.HOUR_OF_DAY, h)
+        c.set(Calendar.MINUTE, m)
+        c.set(Calendar.SECOND, 0)
+        c.set(Calendar.MILLISECOND, 0)
+        if (c.timeInMillis > now) {
+            c.add(Calendar.DAY_OF_YEAR, -1)
+            c.set(Calendar.HOUR_OF_DAY, h)
+            c.set(Calendar.MINUTE, m)
+        }
+        return c.timeInMillis
+    }
+
+    /**
+     * Start tracking on charge: when to look next. Inside the window after tonight's lights-out (and if tonight
+     * isn't [handledBed] already) every [AUTO_STEP_MS]; otherwise at the next lights-out.
+     */
+    fun autoCheckAt(now: Long, h: Int, m: Int, handledBed: Long, tz: TimeZone = TimeZone.getDefault()): Long {
+        val bed = bedAtOrBefore(now, h, m, tz)
+        if (now < bed + AUTO_WINDOW_MS && handledBed != bed) return minOf(now + AUTO_STEP_MS, bed + AUTO_WINDOW_MS)
+        val c = Calendar.getInstance(tz)
+        c.timeInMillis = bed
+        c.add(Calendar.DAY_OF_YEAR, 1)
+        c.set(Calendar.HOUR_OF_DAY, h)
+        c.set(Calendar.MINUTE, m)
+        return c.timeInMillis
+    }
+
     /** A mono 16-bit PCM WAV file. */
     fun wav(pcm: ShortArray, rate: Int): ByteArray {
         val data = pcm.size * 2

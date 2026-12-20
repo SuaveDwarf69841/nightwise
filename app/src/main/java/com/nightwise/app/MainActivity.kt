@@ -255,6 +255,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleTab(i: Intent?) {
+        // Quick Settings tile: start tracking with tonight's settings, no questions.
+        if (i?.getBooleanExtra("track", false) == true) {
+            i.removeExtra("track")
+            pendingTab = "track"
+            deliverTab()
+            return
+        }
         val t = i?.getStringExtra("tab") ?: return
         if (t !in setOf("tonight", "log", "rhythm", "alarms", "journal")) return
         val quick = i.getBooleanExtra("quick", false)
@@ -269,7 +276,8 @@ class MainActivity : ComponentActivity() {
         if (!pageReady) return
         pendingTab = null
         web.evaluateJavascript(
-            if (t == "quick") "window.nwQuick&&window.nwQuick()" else "window.nwShow&&window.nwShow(" + JSONObject.quote(t) + ")", null
+            if (t == "track") "window.nwTrackNow&&window.nwTrackNow()"
+            else if (t == "quick") "window.nwQuick&&window.nwQuick()" else "window.nwShow&&window.nwShow(" + JSONObject.quote(t) + ")", null
         )
     }
 
@@ -383,6 +391,14 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         if (::web.isInitialized) web.evaluateJavascript("window.nwResume&&window.nwResume()", null)
+        // Tracking that started by itself on charge may be movement only (Android keeps the microphone from apps in
+        // the background); with the app open, the service can add listening.
+        val p = Store.prefs(this)
+        if (TrackingService.running(this) && p.getBoolean("listen", false) && !p.getBoolean("listening", false) &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        ) {
+            try { ContextCompat.startForegroundService(this, Intent(this, TrackingService::class.java)) } catch (_: Exception) { }
+        }
         Updates.check(this, false) { runOnUiThread { if (::web.isInitialized) web.evaluateJavascript("window.nwUpdate&&window.nwUpdate()", null) } }
     }
 }

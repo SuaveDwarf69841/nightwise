@@ -50,6 +50,32 @@ class TrackingService : Service(), SensorEventListener {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    companion object {
+        /** Starts a tracking session that ends with the alarm at [alarmEnd] (0 = no alarm). */
+        fun start(ctx: android.content.Context, alarmEnd: Long, windowMin: Int) {
+            Store.startSession(ctx, alarmEnd, windowMin)
+            try { ContextCompat.startForegroundService(ctx, Intent(ctx, TrackingService::class.java)) } catch (_: Exception) { Store.markStopped(ctx) }
+            TrackTile.refresh(ctx)
+        }
+
+        /** Starts tracking with the next alarm in the coming 16 hours, as the Track dialog does. */
+        fun startWithNextAlarm(ctx: android.content.Context) {
+            val next = Alarms.next(ctx)?.takeIf { it.second - System.currentTimeMillis() < 16 * 3_600_000L }
+            start(ctx, next?.second ?: 0L, next?.first?.win ?: 0)
+        }
+
+        /** Stops recording; the app finishes and saves the night when it's next opened. */
+        fun stop(ctx: android.content.Context) {
+            Store.markStopped(ctx)
+            ctx.stopService(Intent(ctx, TrackingService::class.java))
+            TrackTile.refresh(ctx)
+        }
+
+        /** True while a night is being recorded (not yet stopped). */
+        fun running(ctx: android.content.Context): Boolean =
+            Store.isActive(ctx) && Store.prefs(ctx).getLong("stoppedAt", 0L) == 0L
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val p = Store.prefs(this)
         val end = p.getLong("alarmEnd", 0L)
@@ -60,6 +86,8 @@ class TrackingService : Service(), SensorEventListener {
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
         )
+        val wantMic = p.getBoolean("listen", false) &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         val n = NotificationCompat.Builder(this, App.CH_TRACK)
             .setSmallIcon(R.drawable.ic_moon)
             .setContentTitle("Tracking your sleep")
@@ -67,8 +95,6 @@ class TrackingService : Service(), SensorEventListener {
             .setOngoing(true)
             .setContentIntent(open)
             .build()
-        val wantMic = p.getBoolean("listen", false) &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         var micOk = false
         if (Build.VERSION.SDK_INT >= 34) {
             if (wantMic) {
@@ -109,7 +135,24 @@ class TrackingService : Service(), SensorEventListener {
             wl = lock
             minuteStart = System.currentTimeMillis()
             if (micOk) startListening()
+        } else if (micOk && audioThread == null) {
+            // Started by itself on charge (movement only); the app was opened since, so add the microphone now.
+            startListening()
         }
+        // Started in the background, Android may not allow the microphone: say how to add it.
+        if (wantMic && !micOk) {
+            try {
+                getSystemService(android.app.NotificationManager::class.java).notify(1,
+                    NotificationCompat.Builder(this, App.CH_TRACK)
+                        .setSmallIcon(R.drawable.ic_moon)
+                        .setContentTitle("Tracking your sleep")
+                        .setContentText("$text · Tap to listen too")
+                        .setOngoing(true)
+                        .setContentIntent(open)
+                        .build())
+            } catch (_: SecurityException) { }
+        }
+        TrackTile.refresh(this)
         return START_STICKY
     }
 
@@ -273,6 +316,7 @@ class TrackingService : Service(), SensorEventListener {
         sm = null
         wl?.let { if (it.isHeld) it.release() }
         wl = null
+        TrackTile.refresh(this)
         super.onDestroy()
     }
 }
