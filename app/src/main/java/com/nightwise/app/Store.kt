@@ -43,7 +43,42 @@ object Store {
             .putInt("window", windowMin)
             .putBoolean("fired", false)
             .putLong("stoppedAt", 0L)
+            .putLong("micOffAt", 0L)
+            .putBoolean("listening", false)
             .apply()
+    }
+
+    /** The microphone was lost (Android refused it, or it went silent) from [t]; tracking carries on with movement. */
+    fun micOff(ctx: Context, t: Long) {
+        val p = prefs(ctx)
+        if (p.getLong("micOffAt", 0L) == 0L) p.edit().putLong("micOffAt", t).apply()
+    }
+
+    /** Listening is back (or the night is over): logs the lost stretch as a "micoff" sound event. */
+    fun micOn(ctx: Context, t: Long) {
+        val p = prefs(ctx)
+        val from = p.getLong("micOffAt", 0L)
+        if (from == 0L) return
+        if (t - from >= 60_000L) appendSound(ctx, from, "micoff", t - from, 0.0, "")
+        p.edit().putLong("micOffAt", 0L).apply()
+    }
+
+    fun micLost(ctx: Context) = prefs(ctx).getLong("micOffAt", 0L) > 0L
+
+    /** The night's minute samples so far as [time, movement, sound movement (or -1)], to pick up after a restart. */
+    fun readSamples(ctx: Context): List<Triple<Long, Double, Double>> {
+        val f = file(ctx)
+        if (!f.exists()) return emptyList()
+        val out = ArrayList<Triple<Long, Double, Double>>()
+        try {
+            f.forEachLine { line ->
+                val q = line.split(',')
+                val t = q.getOrNull(0)?.toLongOrNull()
+                val a = q.getOrNull(1)?.toDoubleOrNull()
+                if (t != null && a != null) out.add(Triple(t, a, q.getOrNull(2)?.toDoubleOrNull() ?: -1.0))
+            }
+        } catch (_: Exception) { }
+        return out
     }
 
     fun isActive(ctx: Context) = prefs(ctx).getBoolean("active", false)
@@ -96,6 +131,7 @@ object Store {
         o.put("start", p.getLong("start", 0L))
         o.put("end", if (stopped > 0L) stopped else System.currentTimeMillis())
         o.put("alarmEnd", p.getLong("alarmEnd", 0L))
+        micOn(ctx, if (stopped > 0L) stopped else System.currentTimeMillis())
         val arr = JSONArray()
         val f = file(ctx)
         if (f.exists()) {
@@ -125,7 +161,7 @@ object Store {
         o.put("sound", snd)
         o.put("listened", p.getBoolean("listening", false))
         o.put("clipDir", p.getLong("start", 0L).toString())
-        p.edit().putBoolean("active", false).putLong("stoppedAt", 0L).putBoolean("listening", false).apply()
+        p.edit().putBoolean("active", false).putLong("stoppedAt", 0L).putBoolean("listening", false).putLong("micOffAt", 0L).apply()
         return o.toString()
     }
 }

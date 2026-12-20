@@ -382,6 +382,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        TrackingService.ensure(this, true) // restart tracking, or listening, if Android stopped it overnight
         if (::web.isInitialized) web.evaluateJavascript("window.nwResume&&window.nwResume()", null)
         Updates.check(this, false) { runOnUiThread { if (::web.isInitialized) web.evaluateJavascript("window.nwUpdate&&window.nwUpdate()", null) } }
     }

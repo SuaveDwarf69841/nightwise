@@ -93,6 +93,7 @@ class BootReceiver : BroadcastReceiver() {
         Bedtime.schedule(context)
         LightNudge.schedule(context)
         Alarms.reschedule(context)
+        TrackingService.ensure(context, false) // the phone restarted mid-night: carry on tracking
     }
 
     companion object {

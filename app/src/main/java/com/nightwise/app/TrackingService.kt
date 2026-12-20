@@ -1,8 +1,13 @@
 package com.nightwise.app
 
+import android.app.AlarmManager
+import android.app.Notification
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.Manifest
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioFormat
@@ -31,6 +36,10 @@ import kotlin.math.abs
  * Records phone movement once a minute through the night (actigraphy) and, if listening is on, the night's
  * sound (see SoundAnalyzer): movement heard from the bedside, snoring, talking, coughs and noises.
  * Inside the wake window it rings the alarm as soon as movement (felt or heard) shows light sleep.
+ *
+ * Dropouts: if Android kills the service, a watchdog alarm (and opening the app) starts it again, picking up the
+ * night so far. If the microphone is refused or goes silent, tracking carries on with movement, the lost stretch is
+ * logged as a "micoff" event, and opening Nightwise brings listening back.
  */
 class TrackingService : Service(), SensorEventListener {
     private var sm: SensorManager? = null
@@ -43,60 +52,90 @@ class TrackingService : Service(), SensorEventListener {
     private var minuteStart = 0L
     private val recent = ArrayList<Double>()
     private val night = ArrayList<Double>()
-    private var audioThread: Thread? = null
+    @Volatile private var audioThread: Thread? = null
     @Volatile private var listening = false
+    /** The microphone is open but Android is feeding it silence. */
+    @Volatile private var muted = false
+    private var lastWatch = 0L
     private var analyzer: SoundAnalyzer? = null
     private var clipCount = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    override fun onCreate() {
+        super.onCreate()
+        running = true
+    }
+
+    private fun note(): Notification {
         val p = Store.prefs(this)
         val end = p.getLong("alarmEnd", 0L)
-        val text = if (end > 0L) {
+        val alarm = if (end > 0L) {
             "Alarm " + DateFormat.getTimeFormat(this).format(Date(end)) +
                 (if (p.getInt("window", 0) > 0) " (smart window ${p.getInt("window", 0)} min)" else "")
         } else "No alarm set"
+        val lost = p.getBoolean("listen", false) && Store.micLost(this)
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
         )
-        val n = NotificationCompat.Builder(this, App.CH_TRACK)
+        return NotificationCompat.Builder(this, App.CH_TRACK)
             .setSmallIcon(R.drawable.ic_moon)
-            .setContentTitle("Tracking your sleep")
-            .setContentText(text)
+            .setContentTitle(if (lost) "Tracking movement only" else "Tracking your sleep")
+            .setContentText(if (lost) "Listening stopped. Tap to resume. $alarm" else alarm)
             .setOngoing(true)
             .setContentIntent(open)
             .build()
+    }
+
+    private fun refreshNote() {
+        try { getSystemService(NotificationManager::class.java).notify(1, note()) } catch (_: Exception) { }
+    }
+
+    /**
+     * Goes foreground, with the microphone if [mic] and Android allows it (it only does for a start from the app in
+     * front). Returns null if Android refuses even movement tracking, else whether the microphone was granted.
+     */
+    private fun goForeground(n: Notification, mic: Boolean): Boolean? {
+        if (Build.VERSION.SDK_INT >= 30) {
+            val base = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH else 0
+            if (mic) {
+                try {
+                    ServiceCompat.startForeground(this, 1, n, base or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+                    return true
+                } catch (_: Exception) { }
+            }
+            return try { ServiceCompat.startForeground(this, 1, n, base); false } catch (_: Exception) { null }
+        }
+        ServiceCompat.startForeground(this, 1, n, 0)
+        return mic
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val p = Store.prefs(this)
         val wantMic = p.getBoolean("listen", false) &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        var micOk = false
-        if (Build.VERSION.SDK_INT >= 34) {
-            if (wantMic) {
-                // Android only allows a microphone service started from the app in front; after a system restart
-                // that fails, so carry on with movement only.
-                try {
-                    ServiceCompat.startForeground(this, 1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
-                    micOk = true
-                } catch (e: Exception) { }
-            }
-            if (!micOk) {
-                // If Android refuses (a restart from the background, say), stop cleanly instead of crashing.
-                try { ServiceCompat.startForeground(this, 1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH) }
-                catch (e: Exception) { stopSelf(); return START_NOT_STICKY }
-            }
-        } else if (Build.VERSION.SDK_INT >= 30 && wantMic) {
-            ServiceCompat.startForeground(this, 1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
-            micOk = true
-        } else {
-            ServiceCompat.startForeground(this, 1, n, 0)
-            micOk = wantMic
+        val first = sm == null
+        val micOk = goForeground(note(), wantMic)
+        if (micOk == null) {
+            // Android refused (a restart from the background, say): stop cleanly instead of crashing.
+            if (first) { stopSelf(); return START_NOT_STICKY }
+            return START_STICKY
         }
 
         if (!Store.isActive(this) || Store.stopIfStale(this)) {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (sm == null) {
+        val now = System.currentTimeMillis()
+        if (wantMic && !micOk) { Store.micOff(this, now); refreshNote() }
+        if (first) {
+            // Picking up after a restart: carry on from the night so far, so the smart alarm still has its history.
+            for ((_, a, heard) in Store.readSamples(this)) {
+                night.add(a)
+                if (heard >= 0) soundNight.add(heard)
+            }
+            night.takeLast(3).let { recent.addAll(it) }
+            soundNight.takeLast(3).let { soundRecent.addAll(it) }
             val manager = getSystemService(SensorManager::class.java)
             sm = manager
             manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let {
@@ -107,9 +146,11 @@ class TrackingService : Service(), SensorEventListener {
             lock.setReferenceCounted(false)
             lock.acquire(14L * 3600L * 1000L)
             wl = lock
-            minuteStart = System.currentTimeMillis()
-            if (micOk) startListening()
+            minuteStart = now
+            watch(this)
+            lastWatch = now
         }
+        if (micOk && audioThread == null) startListening()
         return START_STICKY
     }
 
@@ -129,8 +170,10 @@ class TrackingService : Service(), SensorEventListener {
         val a = acc
         acc = 0.0
         minuteStart = now
+        if (now - lastWatch >= 10 * 60_000L) { watch(this); lastWatch = now }
         val an = analyzer
-        if (listening && an != null) {
+        if (listening && muted && an != null) synchronized(an) { an.takeMinute() } // silenced: movement only
+        if (listening && !muted && an != null) {
             val (heard, snore) = synchronized(an) { an.takeMinute() }
             Store.appendSample(this, now, a, heard, snore)
             snoreMins.add(snore); while (snoreMins.size > 3) snoreMins.removeAt(0)
@@ -205,8 +248,8 @@ class TrackingService : Service(), SensorEventListener {
             }
         })
         analyzer = an
-        p.edit().putBoolean("listening", true).apply()
         listening = true
+        muted = false
         Live.reset(); Live.listening = true
         val t = Thread {
             val min = AudioRecord.getMinBufferSize(SoundAnalyzer.RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
@@ -216,17 +259,23 @@ class TrackingService : Service(), SensorEventListener {
                     AudioFormat.ENCODING_PCM_16BIT, maxOf(min, SoundAnalyzer.FRAME * 8))
             } catch (e: SecurityException) { null } catch (e: Exception) { null }
             if (rec == null || rec.state != AudioRecord.STATE_INITIALIZED) {
-                listening = false
-                Store.prefs(this).edit().putBoolean("listening", false).apply()
                 rec?.release()
+                micLost()
                 return@Thread
             }
+            Store.prefs(this).edit().putBoolean("listening", true).apply()
+            Store.micOn(this, System.currentTimeMillis())
+            refreshNote()
             val buf = ShortArray(SoundAnalyzer.FRAME)
+            var lost = false
             try {
                 rec.startRecording()
                 var t0 = System.currentTimeMillis()
                 var frames = 0L
                 var soundsFrom = 0L
+                var errors = 0
+                var zeros = 0
+                var zeroFrom = 0L
                 while (listening) {
                     var got = 0
                     while (got < buf.size && listening) {
@@ -234,7 +283,32 @@ class TrackingService : Service(), SensorEventListener {
                         if (r <= 0) break
                         got += r
                     }
-                    if (got < buf.size) { if (!listening) break else continue }
+                    if (!listening) break
+                    if (got < buf.size) {
+                        // The microphone was taken away (read errors): give up after about two seconds of them.
+                        if (++errors >= 40) { lost = true; break }
+                        Thread.sleep(50)
+                        continue
+                    }
+                    errors = 0
+                    // Pure zeros mean Android is withholding the microphone; after 30 s of them, count it as lost
+                    // until real sound comes back.
+                    if (Logic.silenced(buf)) {
+                        if (zeros == 0) zeroFrom = System.currentTimeMillis()
+                        zeros++
+                        if (zeros == 600) { muted = true; Live.listening = false; Store.micOff(this, zeroFrom); refreshNote() }
+                    } else if (zeros > 0) {
+                        zeros = 0
+                        if (muted) {
+                            muted = false
+                            Live.listening = true
+                            Store.micOn(this, System.currentTimeMillis())
+                            refreshNote()
+                            synchronized(an) { an.reset() }
+                            t0 = System.currentTimeMillis(); frames = 0
+                        }
+                    }
+                    if (muted) continue
                     // While our own sleep sounds play, the microphone mostly hears them: pause analysis, log the gap,
                     // and start fresh (new noise floor) when they stop.
                     if (SleepSounds.playing) {
@@ -253,10 +327,12 @@ class TrackingService : Service(), SensorEventListener {
                     if (frames % 1200L == 0L) { t0 = System.currentTimeMillis(); frames = 0 } // re-anchor once a minute
                 }
             } catch (e: Exception) {
+                lost = listening
             } finally {
                 try { rec.stop() } catch (e: Exception) { }
                 rec.release()
             }
+            if (lost) micLost()
         }
         t.name = "nightwise-sound"
         t.isDaemon = true
@@ -264,7 +340,20 @@ class TrackingService : Service(), SensorEventListener {
         t.start()
     }
 
+    /** Listening ended mid-night: carry on with movement, and let a later start from the app try again. */
+    private fun micLost() {
+        listening = false
+        muted = false
+        Live.listening = false
+        audioThread = null
+        Store.micOff(this, System.currentTimeMillis())
+        refreshNote()
+    }
+
     override fun onDestroy() {
+        running = false
+        val p = Store.prefs(this)
+        if (!Store.isActive(this) || p.getLong("stoppedAt", 0L) > 0L) unwatch(this)
         listening = false
         Live.listening = false
         audioThread?.join(500)
@@ -274,5 +363,46 @@ class TrackingService : Service(), SensorEventListener {
         wl?.let { if (it.isHeld) it.release() }
         wl = null
         super.onDestroy()
+    }
+
+    companion object {
+        @Volatile var running = false
+        private const val WATCH_MS = 20 * 60_000L
+
+        /**
+         * Starts tracking again if a night is under way but the service isn't running. From the app in front
+         * ([fromApp]) it also brings back a lost microphone, which Android only allows then.
+         */
+        fun ensure(ctx: Context, fromApp: Boolean) {
+            val p = Store.prefs(ctx)
+            if (!Store.isActive(ctx) || p.getLong("stoppedAt", 0L) > 0L) return
+            if (running && !(fromApp && p.getBoolean("listen", false) && Store.micLost(ctx))) return
+            try { ContextCompat.startForegroundService(ctx, Intent(ctx, TrackingService::class.java)) } catch (_: Exception) { }
+        }
+
+        private fun watchIntent(ctx: Context) = PendingIntent.getBroadcast(
+            ctx, 60, Intent(ctx, TrackingWatchdog::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+        /** A check 20 minutes out, pushed back while tracking runs; it only fires if the service was killed. */
+        fun watch(ctx: Context) {
+            val am = ctx.getSystemService(AlarmManager::class.java)
+            val at = System.currentTimeMillis() + WATCH_MS
+            try {
+                if (Alarm.canExact(ctx)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, watchIntent(ctx))
+                else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, watchIntent(ctx))
+            } catch (_: Exception) { }
+        }
+
+        fun unwatch(ctx: Context) {
+            ctx.getSystemService(AlarmManager::class.java).cancel(watchIntent(ctx))
+        }
+    }
+}
+
+/** Restarts overnight tracking if Android stopped it (see [TrackingService.watch]). */
+class TrackingWatchdog : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (Store.isActive(context) && !TrackingService.running) TrackingService.ensure(context, false)
     }
 }

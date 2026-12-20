@@ -82,6 +82,10 @@ fun main() {
     for (ms in 0L..180_000L step 500L) { val g = Logic.alarmGain(ms); if (g < prev) mono = false; if (prev > 0) maxStep = maxOf(maxStep, db(g) - db(prev)); prev = g }
     check("gentle alarm never jumps (≤0.2 dB per half-second step)", mono && maxStep <= 0.2, "%.3f dB".format(maxStep))
 
+    // Microphone withheld
+    check("all-zero frame is a silenced mic", Logic.silenced(ShortArray(400)))
+    check("a quiet but real frame is not", !Logic.silenced(ShortArray(400) { if (it == 399) 1 else 0 }))
+
     println(if (failed == 0) "KOTLIN TESTS OK" else "KOTLIN TESTS FAIL ($failed)")
     if (failed > 0) System.exit(1)
 }
