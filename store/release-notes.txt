@@ -1,4 +1,3 @@
-Backups you can keep: export a file, and get nights back from a sleep report.
-- Export backup file (Journal → Your data) saves everything as a CSV in Sleep Cycle's layout. Restore backup reads it back in full.
-- A copy of the backup file is saved in Downloads → Nightwise every day, so it survives uninstalling the app.
-- Restore backup can read a Nightwise sleep report saved as a PDF, and brings back each night's times, ratings, wakings, snoring and tags.
+Sleep reports saved as PDF from your phone now restore properly.
+- Restore backup reads sleep report PDFs from Chrome and Android's Save as PDF, including reports that span several pages.
+- Export backup file saves everything as a CSV in Sleep Cycle's layout, and a copy is saved in Downloads → Nightwise every day.
