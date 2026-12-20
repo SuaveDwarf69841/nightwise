@@ -9,6 +9,15 @@
     <string name="w_open_app">Open Nightwise</string>
     <string name="w_tap_to_set">Tap to set</string>
     <string name="w_no_night">Not tracked</string>
+    <string name="w_next_alarm">NEXT ALARM</string>
+    <string name="w_this_week">THIS WEEK</string>
+    <string name="w_no_nights">No nights yet</string>
+    <string name="w_sleep">Sleep</string>
+    <string name="w_tap_to_track">Tap to track</string>
+    <string name="w_bars_desc">Sleep scores for the last 7 days</string>
+    <string name="widget_alarm_desc">Your next alarm</string>
+    <string name="widget_track_desc">Start or stop sleep tracking with one tap</string>
+    <string name="widget_week_desc">Your last 7 nights, average score and sleep debt</string>
 
     <style name="WidgetLabel">
         <item name="android:layout_width">wrap_content</item>

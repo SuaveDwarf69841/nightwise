@@ -50,9 +50,10 @@ class TrackTile : TileService() {
     }
 
     companion object {
-        /** Asks Android to redraw the tile after tracking starts or stops. */
+        /** Asks Android to redraw the tile, and the tracking widget, after tracking starts or stops. */
         fun refresh(ctx: Context) {
             try { requestListeningState(ctx, ComponentName(ctx, TrackTile::class.java)) } catch (_: Exception) { }
+            TrackWidget.update(ctx)
         }
     }
 }

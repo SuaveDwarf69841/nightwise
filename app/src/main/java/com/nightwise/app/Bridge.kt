@@ -352,7 +352,14 @@ class Bridge(private val act: MainActivity) {
             .putInt("wScore", score).putLong("wWoke", wokeMs.toLong()).putString("wSlept", slept)
             .remove("wTitle").remove("wSub")
             .apply()
-        NightwiseWidget.update(ctx)
+        Widgets.updateAll(ctx)
+    }
+
+    /** Week widget data as JSON: {d:[[dayLetter, score]…], avg, slept, debt}. */
+    @JavascriptInterface
+    fun setWidgetWeek(json: String) {
+        Store.prefs(ctx).edit().putString("wWeek", json).apply()
+        WeekWidget.update(ctx)
     }
 
     @JavascriptInterface

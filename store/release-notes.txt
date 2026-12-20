@@ -1,2 +1,5 @@
-Clearer Turn off and Snooze buttons on the watch alarm.
-- On Galaxy Watch, the alarm's Turn off and Snooze buttons were plain white boxes. They're now rounded buttons in Nightwise's colours with readable text.
+Three new home screen widgets: one-tap tracking, next alarm and your week.
+- Track sleep (1×1): tap to start tracking and open the sleep screen; tap again to stop. It lights up while tracking.
+- Next alarm (2×1): your next alarm, its day and label. Tap to open Alarms.
+- Your week (4×2): the last 7 nights' scores as bars, your average score, time asleep and sleep debt. Tap to open Rhythm.
+- All widgets share the same look and update when your plan, alarms or tracking change.

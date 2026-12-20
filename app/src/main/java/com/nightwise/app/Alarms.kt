@@ -103,7 +103,7 @@ object Alarms {
         val intent = Intent(ctx, AlarmReceiver::class.java)
         val upcoming = PendingIntent.getBroadcast(ctx, 52, Intent(ctx, UpcomingReceiver::class.java), FLAGS)
         am.cancel(upcoming)
-        NightwiseWidget.update(ctx)
+        Widgets.updateAll(ctx)
         if (n == null) {
             am.cancel(PendingIntent.getBroadcast(ctx, 50, intent, FLAGS))
             return

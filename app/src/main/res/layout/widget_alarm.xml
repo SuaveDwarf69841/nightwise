@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/wa_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg"
+    android:gravity="center_vertical"
+    android:orientation="vertical"
+    android:padding="14dp">
+
+    <TextView
+        style="@style/WidgetLabel"
+        android:text="@string/w_next_alarm" />
+
+    <TextView
+        android:id="@+id/wa_time"
+        style="@style/WidgetValue"
+        android:layout_height="34dp"
+        android:autoSizeMaxTextSize="28sp"
+        android:text="@string/w_off"
+        android:textColor="#FFFF8D6A" />
+
+    <TextView
+        android:id="@+id/wa_sub"
+        style="@style/WidgetCaption"
+        android:text="@string/w_tap_to_set" />
+</LinearLayout>
