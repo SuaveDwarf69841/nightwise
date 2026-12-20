@@ -85,6 +85,18 @@ object Logic {
     }
 
     /**
+     * True when another app's sleep session (usually the watch, synced through Samsung Health) covers at least
+     * half of a night Nightwise saved, so Nightwise's copy would show as a second night. A short nap inside the
+     * night doesn't count.
+     */
+    fun coveredByOther(ownStart: Long, ownEnd: Long, otherStart: Long, otherEnd: Long): Boolean {
+        val len = ownEnd - ownStart
+        if (len <= 0 || otherEnd <= otherStart) return false
+        val overlap = minOf(ownEnd, otherEnd) - maxOf(ownStart, otherStart)
+        return overlap * 2 >= len
+    }
+
+    /**
      * When a tracking session left running is long over: 30 min after its alarm, or 12 h after it started.
      * Returns the time to record as its end, or null if it isn't stale yet (3 h of grace after the cutoff).
      */

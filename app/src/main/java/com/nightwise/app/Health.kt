@@ -73,7 +73,57 @@ object Health {
             .toString()
     }
 
-    suspend fun write(client: HealthConnectClient, start: Long, end: Long, id: String, stagesJson: String = "[]") {
+    /** Sleep sessions touching [from, to], from every app that Nightwise may read. */
+    private suspend fun sessions(client: HealthConnectClient, from: Instant, to: Instant): List<SleepSessionRecord> {
+        val out = ArrayList<SleepSessionRecord>()
+        var token: String? = null
+        do {
+            val resp = client.readRecords(
+                ReadRecordsRequest(
+                    recordType = SleepSessionRecord::class,
+                    timeRangeFilter = TimeRangeFilter.between(from, to),
+                    pageSize = 1000,
+                    pageToken = token
+                )
+            )
+            out.addAll(resp.records)
+            token = resp.pageToken
+        } while (!token.isNullOrEmpty() && out.size < 5000)
+        return out
+    }
+
+    /**
+     * Stops nights showing twice in Samsung Health: when the watch's own session (synced later through Health
+     * Connect) covers a night Nightwise saved, Nightwise's copy is removed. Needs read and write access.
+     * Returns how many of Nightwise's records were removed.
+     */
+    suspend fun reconcile(client: HealthConnectClient, pkg: String, days: Long = 14): Int {
+        val granted = client.permissionController.getGrantedPermissions()
+        if (!granted.contains(READ) || !granted.contains(WRITE)) return 0
+        val now = Instant.now()
+        val all = sessions(client, now.minus(Duration.ofDays(days)), now.plus(Duration.ofDays(1)))
+        val (own, other) = all.partition { it.metadata.dataOrigin.packageName == pkg }
+        val stale = own.filter { o ->
+            other.any { Logic.coveredByOther(o.startTime.toEpochMilli(), o.endTime.toEpochMilli(), it.startTime.toEpochMilli(), it.endTime.toEpochMilli()) }
+        }.map { it.metadata.id }.filter { it.isNotEmpty() }
+        if (stale.isNotEmpty()) client.deleteRecords(SleepSessionRecord::class, stale, emptyList())
+        return stale.size
+    }
+
+    /** True if another app (the watch) has already saved this night, so Nightwise shouldn't add a second one. */
+    private suspend fun alreadyCovered(client: HealthConnectClient, pkg: String, start: Long, end: Long): Boolean {
+        if (!client.permissionController.getGrantedPermissions().contains(READ)) return false
+        val s = Instant.ofEpochMilli(start).minus(Duration.ofHours(18))
+        val e = Instant.ofEpochMilli(end).plus(Duration.ofHours(18))
+        return sessions(client, s, e).any {
+            it.metadata.dataOrigin.packageName != pkg &&
+                Logic.coveredByOther(start, end, it.startTime.toEpochMilli(), it.endTime.toEpochMilli())
+        }
+    }
+
+    /** Saves a tracked night, unless the watch already has it. Returns false when it was skipped. */
+    suspend fun write(client: HealthConnectClient, pkg: String, start: Long, end: Long, id: String, stagesJson: String = "[]"): Boolean {
+        if (alreadyCovered(client, pkg, start, end)) return false
         val s = Instant.ofEpochMilli(start)
         val e = Instant.ofEpochMilli(end)
         val rules = ZoneId.systemDefault().rules
@@ -87,6 +137,7 @@ object Health {
             stages = stages(stagesJson, start, end)
         )
         client.insertRecords(listOf(rec))
+        return true
     }
 
     /** [[startMs, endMs, stage], …] from the web app, kept only if inside the night, in order and not overlapping. */
