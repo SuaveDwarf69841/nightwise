@@ -48,7 +48,13 @@ class AlarmActivity : ComponentActivity(), SensorEventListener {
     private var sunriseAnim: ValueAnimator? = null
     private var spec: AlarmSpec? = null
     private val startedAt = System.currentTimeMillis()
-    companion object { const val MISSED_ID = 7 }
+    companion object {
+        const val MISSED_ID = 7
+        /** The alarm ringing right now, so the watch's Turn off / Snooze can reach it. */
+        @Volatile var live: java.lang.ref.WeakReference<AlarmActivity>? = null
+    }
+    private var snoozeAction: (() -> Unit)? = null
+    private var watchRinging = false
     private var sumsLeft = 0
     private var answer = 0
     private var mode = "none"
@@ -222,6 +228,17 @@ class AlarmActivity : ComponentActivity(), SensorEventListener {
             stopAll()
             finish()
         }
+        val canSnooze = snoozeMin > 0 && snoozeLeft
+        if (canSnooze) snoozeAction = { snooze.performClick() }
+        live = java.lang.ref.WeakReference(this)
+        // The watch buzzes too (if the Nightwise watch app is installed). Not again on a rebuild of the screen.
+        if (savedInstanceState == null) {
+            Watch.ring(
+                this, label.text.toString(), smart, if (canSnooze) snoozeMin else 0,
+                canOff = sumsLeft == 0 && mode != "shake" && mode != "phrase", gentle = gentle
+            )
+        }
+        watchRinging = true
 
         root.addView(label)
         root.addView(time)
@@ -349,6 +366,16 @@ class AlarmActivity : ComponentActivity(), SensorEventListener {
         }
     }
 
+    /** Turn off from the watch: only for alarms without a challenge (the watch hides the button otherwise). */
+    fun watchOff() {
+        if (isFinishing || sumsLeft > 0 || mode == "shake" || mode == "phrase") return
+        wakeUp()
+    }
+
+    fun watchSnooze() {
+        if (!isFinishing) snoozeAction?.invoke()
+    }
+
     private fun wakeUp() {
         stopAll()
         QuickLogReceiver.schedule(this)
@@ -383,6 +410,10 @@ class AlarmActivity : ComponentActivity(), SensorEventListener {
         player?.release()
         player = null
         vibrator?.cancel()
+        if (watchRinging && !isChangingConfigurations) {
+            watchRinging = false
+            Watch.stop(this)
+        }
     }
 
     private fun stopAll() {
@@ -395,6 +426,7 @@ class AlarmActivity : ComponentActivity(), SensorEventListener {
     }
 
     override fun onDestroy() {
+        if (live?.get() === this) live = null
         stopAll()
         super.onDestroy()
     }
