@@ -47,6 +47,7 @@ class PrivacyActivity : ComponentActivity() {
             "• Files you import from Sleep Cycle.\n\n" +
             "Health Connect\n" +
             "If you allow it, Nightwise reads sleep sessions (including sleep stages and past data) from Health Connect, so it can learn your sleep need and body clock from apps such as Samsung Health. " +
+            "If you allow heart rate, heart rate variability, blood oxygen and respiratory rate, Nightwise reads those readings from the hours you were asleep, to sharpen its sleep stages and to tell you in the morning how well you recovered. " +
             "If you turn on \"Save nights I track here\", nights recorded by Nightwise are written to Health Connect so your other apps can use them. " +
             "Nightwise uses this data only to provide its sleep tracking, insights and planning, never for advertising, and doesn't transfer it to anyone. " +
             "You can change these permissions in Health Connect at any time.\n\n" +

@@ -131,6 +131,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
    <div class="muted" id="wakeLine"></div>
    <a href="#typePlanCard" class="small" id="toPlan" style="display:inline-block;margin:4px 0 2px;color:#5cb6a8">Your week, planned for your type →</a>
    <div class="stats" id="stats"></div>
+   <div class="small hide" id="bodyLine" style="margin-top:10px;max-width:520px"></div>
    <div class="row" id="quick"></div>
   </div>
  </div>
@@ -235,8 +236,8 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
   <div class="row"><label class="btn pri" for="scFile" style="display:inline-flex;align-items:center">Choose Sleep Cycle file</label><input type="file" id="scFile" accept=".csv,.txt,.json,.xlsx,.zip,.pdf,application/pdf,text/csv,text/plain,application/json,application/zip,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hide"><button class="btn ghost" id="scPasteBtn">Paste instead</button></div>
   <textarea id="scPaste" class="hide" style="margin-top:12px" placeholder="Paste the contents of sleepdata.csv here"></textarea>
   <p class="small muted" id="scNote" style="margin:10px 0 0">Brings in bed and wake times, time to fall asleep, your wake-up mood and sleep notes. Nights you've already logged here are kept as they are.</p></div>
- <div class="card hide" id="hcCard"><h2>Health Connect</h2><p class="small" style="margin:-4px 0 10px">Bring in sleep recorded by Samsung Health, Fitbit, Pixel Watch, Oura, Garmin and other apps that share with Health Connect, as far back as they allow.</p>
-  <div class="row"><button class="btn pri" id="hcImport">Import from Health Connect</button></div>
+ <div class="card hide" id="hcCard"><h2>Health Connect</h2><p class="small" style="margin:-4px 0 10px">Bring in sleep recorded by Samsung Health, Fitbit, Pixel Watch, Oura, Garmin and other apps that share with Health Connect, as far back as they allow. Your watch's overnight heart rate, HRV, blood oxygen and breathing rate sharpen your sleep stages and show how well you recovered.</p>
+  <div class="row"><button class="btn pri" id="hcImport">Import from Health Connect</button><button class="btn hide" id="hcVit">Use heart and breathing data</button></div>
   <label class="switch" style="margin-top:8px"><input type="checkbox" id="hcWrite"> Save nights I track here to Health Connect, with their sleep stages</label>
   <label class="switch" style="margin-top:8px"><input type="checkbox" id="hcAuto"> Bring in new nights automatically when I open Nightwise</label>
   <p class="small muted" id="hcNote" style="margin:6px 0 0"></p></div>
@@ -436,14 +437,14 @@ function curveSVG(n,W=600,Hh=190){const c=nightCurve(n);if(!c)return '';const k=
  return `<svg width="100%" viewBox="0 0 ${W} ${Hh}" style="display:block" role="img" aria-label="Sleep curve through the night, from awake to deep sleep">
  <defs><linearGradient id="cvF" x1="0" y1="${T}" x2="0" y2="${T+h}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#e2a55b" stop-opacity=".28"/><stop offset=".5" stop-color="#8fb9c9" stop-opacity=".16"/><stop offset="1" stop-color="#3f9e93" stop-opacity=".04"/></linearGradient>
  <linearGradient id="cvL" x1="0" y1="${T}" x2="0" y2="${T+h}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f0b46a"/><stop offset=".45" stop-color="#a9d3e0"/><stop offset="1" stop-color="#4fc1b2"/></linearGradient></defs>
- ${lab(.9,'Deep')}${lab(.5,'Light')}${c.src==='watch'?lab(.38,'REM'):''}${lab(.02,'Awake')}${ticks}<path d="${area}" fill="url(#cvF)"/><path d="${path}" fill="none" stroke="url(#cvL)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${marks}</svg>`}
+ ${lab(.9,'Deep')}${lab(.5,'Light')}${c.stage.includes('rem')?lab(.38,'REM'):''}${lab(.02,'Awake')}${ticks}<path d="${area}" fill="url(#cvF)"/><path d="${path}" fill="none" stroke="url(#cvL)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${marks}</svg>`}
 function graphSVG(mv,W,Hh){if(!mv||!mv.v||!mv.v.length)return '';const n=mv.v.length,bw=W/n;let g='';
  mv.v.forEach((v,i)=>{const h=Math.max(1.5,v/100*(Hh-18));const col=mv.gap&&mv.gap[i]?'#4a5c63':v>55?'#e2725b':v>20?'#c9c2a8':'#5cb6a8';g+=`<rect x="${(i*bw).toFixed(1)}" y="${(Hh-18-h).toFixed(1)}" width="${Math.max(1,bw-1).toFixed(1)}" height="${h.toFixed(1)}" rx="1" fill="${col}"/>`});
  const t0=mv.t0,t1=mv.t0+n*mv.step*6e4;
  return `<svg width="100%" viewBox="0 0 ${W} ${Hh-18}" preserveAspectRatio="none" style="display:block;height:${Hh-18}px" role="img" aria-label="Movement through the night">${g}</svg><div class="row small muted" style="justify-content:space-between"><span>${esc(fmtC(locH(t0)))}</span><span>${esc(fmtC(locH(t1)))}</span></div>`}
-function showGraph(n){const el=$('#fGraph');const sc=(n&&(n.src==='sleepcycle'||n.src==='hc')?scLine(n):'')+qualHTML(n);if(!n||(!n.mv&&!n.ws&&!sc)){el.classList.add('hide');el.innerHTML='';return}el.classList.remove('hide');
- if(!n.mv&&!n.ws){el.innerHTML=sc;return}
- const cv=nightCurve(n);el.innerHTML=sc+`<h3>Your night</h3>${stagesHTML(n)}${curveSVG(n)}<p class="small muted" style="margin:6px 0 0">${cv&&cv.src==='watch'?'Stages from your watch':'Depth from '+(cv&&cv.src==='both'?'movement, cross-checked with sound':cv&&cv.src==='sound'?'sound (phone on the bedside table)':'movement')}${n.snd?' · purple: snoring · dots: talk, coughs, noises':''}${n.mv&&n.mv.bg?' · ≋ background noise ignored from here':''}</p>`+soundHTML(n)}
+function showGraph(n){const el=$('#fGraph');const sc=(n&&(n.src==='sleepcycle'||n.src==='hc')?scLine(n):'')+qualHTML(n),vl=vitLine(n);if(!n||(!n.mv&&!n.ws&&!sc&&!vl)){el.classList.add('hide');el.innerHTML='';return}el.classList.remove('hide');
+ if(!n.mv&&!n.ws){el.innerHTML=sc+vl;return}
+ const cv=nightCurve(n);el.innerHTML=sc+`<h3>Your night</h3>${stagesHTML(n)}${curveSVG(n)}<p class="small muted" style="margin:6px 0 0">${cv&&cv.src==='watch'?'Stages from your watch':'Depth from '+(cv&&cv.src==='both'?'movement, cross-checked with sound':cv&&cv.src==='sound'?'sound (phone on the bedside table)':'movement')}${cv&&cv.hr?', with heart rate from your watch':''}${n.snd?' · purple: snoring · dots: talk, coughs, noises':''}${n.mv&&n.mv.bg?' · ≋ background noise ignored from here':''}</p>`+vl+soundHTML(n)}
 function qualHTML(n){if(!n||!n.id||!M)return '';const q=qualities(M).get(n.id);if(!q)return '';const p=q.parts,bar=(l,v)=>`<div class="row" style="gap:8px;align-items:center;flex-wrap:nowrap;margin:3px 0"><span class="small" style="width:86px">${l}</span><span style="flex:1;height:6px;border-radius:3px;background:#243b45;position:relative"><span style="position:absolute;left:0;top:0;bottom:0;width:${v}%;border-radius:3px;background:${qCol(v)}"></span></span><span class="small" style="width:30px;text-align:right">${v}</span></div>`;
  return `<h3 style="margin:0 0 6px">Sleep quality <span style="color:${qCol(q.s)}">${q.s}%</span></h3>${bar('Duration',p.dur)}${bar('Continuity',p.cont)}${bar('Timing',p.tim)}${bar('Regularity',p.reg)}<p class="small muted" style="margin:4px 0 12px">Duration counts most (40%), then continuity (25%), timing against your body clock (20%) and regularity (15%).</p>`}
 // Share of the night in each colour band of the movement graph: still (likely deep), some movement (light), restless or awake.
@@ -466,13 +467,32 @@ function nightCurve(n){const mv=n&&n.mv,ws=n&&Array.isArray(n.ws)&&n.ws.length?n
  const depth=sm.map((a,i)=>{if(i<onIdx||i>=endIdx)return 0;const tm=(i-onIdx)*mv.step,cyc=Math.pow(.5-.5*Math.cos(2*Math.PI*tm/95),1.5),fade=Math.exp(-tm/220),prior=clamp(.2+cyc*(.3+.6*fade),0,1);
   return clamp(clamp(1-a*1.8,0,1)*(.4+.6*prior),0,1)});
  const stage=depth.map((d,i)=>A[i]==null?'gap':(i<onIdx||i>=endIdx||sm[i]>.42||A[i]>.7)?'awake':d>=.75?'deep':'light');
- return {t0:mv.t0,step:mv.step,depth,stage,src:mv.heard?(mv.felt===0||!mv.felt&&mv.abs?'sound':'both'):'motion'}}
+ const hr=vitHeart(n,mv,k,onIdx,endIdx,sm,A,depth,stage);
+ return {t0:mv.t0,step:mv.step,depth,stage,src:mv.heard?(mv.felt===0||!mv.felt&&mv.abs?'sound':'both'):'motion',...(hr?{hr:1}:{})}}
+/* Heart rate from a watch on nights the phone tracked. Through the night heart rate falls in deep sleep and rises and
+   wanders in REM and when awake, so: a low, steady heart rate deepens the curve, a high one lightens it, a high and
+   unsettled one while lying still marks REM (not in the first hour), and a clear spike with movement marks awake.
+   Needs readings for at least half the night. Changes depth and stage in place; returns true if it was used. */
+function vitHeart(n,mv,k,onIdx,endIdx,sm,A,depth,stage){const v=n&&n.vt;if(!v||!Array.isArray(v.hr)||!v.hr.length)return false;
+ const h=[];for(let i=0;i<k;i++){const j=Math.floor((mv.t0+(i+.5)*mv.step*6e4-v.t0)/3e5),b=v.hr[j];h.push(b>0?b:null)}
+ const sl=h.filter((b,i)=>b!=null&&i>=onIdx&&i<endIdx).sort((a,b)=>a-b);if(sl.length<12||sl.length<.5*Math.max(1,endIdx-onIdx))return false;
+ const q=p=>sl[Math.min(sl.length-1,Math.floor(p*sl.length))],lo=q(.1),span=Math.max(4,q(.9)-lo),rel=h.map(b=>b==null?null:(b-lo)/span);
+ const vr=h.map((b,i)=>b==null||h[i-1]==null||h[i+1]==null?null:Math.abs(b-(h[i-1]+h[i+1])/2)),vs=vr.filter(x=>x!=null).sort((a,b)=>a-b),vmed=Math.max(.5,vs.length?vs[vs.length>>1]:1);
+ for(let i=onIdx;i<Math.min(k,endIdx);i++){if(rel[i]==null||stage[i]==='gap')continue;
+  depth[i]=clamp(depth[i]*clamp(1.2-.8*rel[i],.5,1.2),0,1);
+  if(stage[i]==='awake'){continue}
+  if(rel[i]>1.15&&A[i]>.25){stage[i]='awake';depth[i]=0;continue}
+  const tm=(i-onIdx)*mv.step;if(tm>=60&&sm[i]<.3&&rel[i]>=.5&&((vr[i]||0)>=1.3*vmed||rel[i]>=.7)){stage[i]='rem';depth[i]=Math.min(depth[i],.38);continue}
+  stage[i]=depth[i]>=.75?'deep':'light'}
+ // a single 5-minute REM blip is more likely a brief stir: call it light
+ for(let i=0;i<k;i++)if(stage[i]==='rem'&&stage[i-1]!=='rem'&&stage[i+1]!=='rem'){stage[i]='light';depth[i]=Math.max(depth[i],.5)}
+ return true}
 function stages(mv){if(!mv||!mv.v||!mv.v.length)return null;const c=[0,0,0];mv.v.forEach((v,i)=>{if(!(mv.gap&&mv.gap[i]))c[v>55?2:v>20?1:0]++});const n=c[0]+c[1]+c[2];if(!n)return null;return c.map(x=>Math.round(x/n*100))}
 function nightStages(n){const c=nightCurve(n);if(!c)return null;const k={deep:0,light:0,rem:0,awake:0};c.stage.forEach(x=>{if(k[x]!=null)k[x]++});const t=k.deep+k.light+k.rem+k.awake;if(!t)return null;
- return {deep:Math.round(k.deep/t*100),light:Math.round(k.light/t*100),rem:Math.round(k.rem/t*100),awake:Math.round(k.awake/t*100),src:c.src}}
+ return {deep:Math.round(k.deep/t*100),light:Math.round(k.light/t*100),rem:Math.round(k.rem/t*100),awake:Math.round(k.awake/t*100),src:c.src,hr:!!c.hr}}
 function stagesHTML(n){const st=n&&n.v?null:nightStages(n);if(!st)return '';const seg=(v,col,l)=>v?`<span title="${l} ${v}%" style="width:${v}%;background:${col}"></span>`:'';
- const src={watch:'from your watch',both:'from movement and sound',motion:'from movement',sound:'from sound'}[st.src]||'';
- return `<div style="display:flex;height:10px;border-radius:5px;overflow:hidden;margin:2px 0 6px" aria-hidden="true">${seg(st.deep,'#3f9e93','Deep')}${seg(st.light,'#8fb9c9','Light')}${seg(st.rem,'#9b8fd6','REM')}${seg(st.awake,'#e2a55b','Awake')}</div><p class="small" style="margin:0 0 8px">Deep ${st.deep}% · Light ${st.light}%${st.rem?` · REM ${st.rem}%`:''} · Awake ${st.awake}% <span class="muted">(${src})</span></p>`}
+ const src={watch:'from your watch',both:'from movement and sound',motion:'from movement',sound:'from sound'}[st.src]||'';const srcH=st.hr?src+' and heart rate':src;
+ return `<div style="display:flex;height:10px;border-radius:5px;overflow:hidden;margin:2px 0 6px" aria-hidden="true">${seg(st.deep,'#3f9e93','Deep')}${seg(st.light,'#8fb9c9','Light')}${seg(st.rem,'#9b8fd6','REM')}${seg(st.awake,'#e2a55b','Awake')}</div><p class="small" style="margin:0 0 8px">Deep ${st.deep}% · Light ${st.light}%${st.rem?` · REM ${st.rem}%`:''} · Awake ${st.awake}% <span class="muted">(${srcH})</span></p>`}
 function stagesHTMLold(mv){const st=stages(mv);if(!st)return '';const seg=(v,col,l)=>v?`<span title="${l} ${v}%" style="width:${v}%;background:${col}"></span>`:'';
  return `<div style="display:flex;height:10px;border-radius:5px;overflow:hidden;margin:2px 0 6px" aria-hidden="true">${seg(st[0],'#5cb6a8','Deep')}${seg(st[1],'#c9c2a8','Light')}${seg(st[2],'#e2725b','Awake')}</div><p class="small" style="margin:0 0 8px">Deep ${st[0]}% · Light ${st[1]}% · Awake or restless ${st[2]}% <span class="muted">(estimated from movement${mv&&mv.heard?' and sound':''}, not brain waves)</span></p>`}
 // Quality over the last 30 nights, the 7-night average, and time asleep vs time in bed.
@@ -513,7 +533,7 @@ function syncNative(m){if(!NAT)return;const r=S.settings.rem||{on:false,lead:30}
  {const lc=((timing(m).light.get[0]+.1+12)%24+24)%24,lh=Math.floor(lc),lm=Math.round((lc-lh)*60)%60,lk=[!!S.settings.lightOn,lh,lm].join();if(lk!==lightSent){lightSent=lk;try{window.Android.setLightReminder(!!S.settings.lightOn,lh,lm)}catch(e){}}}
  const wt='Bed '+fmtN(m.bedTarget),ws=`Wake ${fmtN(m.wake)}`+(m.debtN?` · debt ${fmtD(m.debt)}`:'');if(wt+ws!==widSent){widSent=wt+ws;try{window.Android.setWidget(wt,ws)}catch(e){}}}
 let widSent='',lightSent='';
-function drawPhone(m){if(!NAT)return;let hc=false;try{hc=window.Android.hcAvailable()}catch(e){}$('#hcCard').classList.toggle('hide',!hc);$('#hcWrite').checked=!!S.settings.hcWrite;$('#hcAuto').checked=!!S.settings.hcAuto;$('#hcAuto').closest('label').classList.toggle('hide',!window.Android.hcSync);$('#phoneCard').classList.remove('hide');const r=S.settings.rem||{on:false,lead:30};$('#remOn').checked=!!r.on;$('#remLead').value=String(r.lead||30);
+function drawPhone(m){if(!NAT)return;let hc=false;try{hc=window.Android.hcAvailable()}catch(e){}$('#hcCard').classList.toggle('hide',!hc);drawVitBtn();$('#hcWrite').checked=!!S.settings.hcWrite;$('#hcAuto').checked=!!S.settings.hcAuto;$('#hcAuto').closest('label').classList.toggle('hide',!window.Android.hcSync);$('#phoneCard').classList.remove('hide');const r=S.settings.rem||{on:false,lead:30};$('#remOn').checked=!!r.on;$('#remLead').value=String(r.lead||30);
  $('#lightOn').checked=!!S.settings.lightOn;$('#lightNote').textContent=S.settings.lightOn?`A reminder at ${fmtN(timing(m).light.get[0]+.1)} to get outside or sit by a bright window.`:'A nudge to get daylight at the time that best sets your body clock.';
  $('#remNote').textContent=r.on?`You'll get a nudge at ${fmtN(m.bedTarget-(r.lead||30)/60)}, ${r.lead||30} min before tonight's ${fmtN(m.bedTarget)} bedtime. It follows the plan as it adapts.${(()=>{const d=[0,1,2,3,4,5,6].filter(d=>!shiftOn()&&bySig('w'+d,m.N,N=>dowPattern(N,d)));return d.length?` On ${d.map(x=>DOW_LONG[x]).join(' and ')} evenings it comes 30 min earlier, because those nights are usually harder.`:''})()}`:'A gentle notification before your target bedtime, so wind-down actually starts.';
  {const can=!!window.Android.setListen;$('#sndSet').classList.toggle('hide',!can);if(can){const n=S.nights.filter(x=>x.snd&&x.snd.clips&&x.snd.clips.length).reduce((t,x)=>t+x.snd.clips.length,0);$('#sndNote').textContent=(S.settings.listen?'Listening is on for tracked nights. ':'Listening is off; turn it on when you start tracking. ')+`Recordings are kept on this phone for the latest 14 tracked nights${n?` (${n} saved)`:''}.`}}
@@ -664,7 +684,7 @@ const GUIDE=[
 ['Watches and other apps',`<p>Nightwise works with watches, rings and other sleep apps through <b>Health Connect</b>, Android's shared health store. Your watch's app writes your sleep there; Nightwise reads it (and can write its own nights back).</p>
 <h4>Step 1: let your watch's app share sleep with Health Connect</h4>
 <table><tr><th>Device</th><th>In its app</th></tr>
-<tr><td>Samsung Galaxy Watch / Ring</td><td>Samsung Health → Settings → Health Connect → allow Sleep</td></tr>
+<tr><td>Samsung Galaxy Watch / Ring</td><td>Samsung Health → Settings → Health Connect → allow Sleep, plus Heart rate, Blood oxygen and Respiratory rate for recovery</td></tr>
 <tr><td>Garmin</td><td>Garmin Connect → More → Settings → Connected apps → Health Connect → allow Sleep. Garmin writes after each watch sync, so open Garmin Connect in the morning.</td></tr>
 <tr><td>Fitbit, Pixel Watch</td><td>Fitbit (Google Health) app → your devices → Apps → Health Connect → turn on syncing and allow Sleep</td></tr>
 <tr><td>Oura</td><td>Oura app → Settings → Health Connect → allow Sleep</td></tr>
@@ -679,6 +699,7 @@ const GUIDE=[
 <li>Turn on <b>Bring in new nights automatically</b> so each morning's watch night arrives when you open Nightwise.</li>
 <li>Optional: <b>Save nights I track here</b> sends nights Nightwise tracked (with stages) back to your other apps. Nights a watch already recorded aren't sent twice.</li></ol>
 <h4>How watch and phone are combined</h4><p>If you also tracked the night with Nightwise, the watch's stages are attached to it: the curve, stages, time to fall asleep, wakings and restlessness follow the watch, and the phone's snoring and sounds stay on the graph. On nights you only wore the watch, the watch night is added on its own.</p>
+<h4>Heart and breathing</h4><p>If you allow it, Nightwise also reads your watch's heart rate, HRV, blood oxygen and breathing rate from the hours you slept. On nights the phone tracked, heart rate sharpens the curve: a low, steady heart rate means deeper sleep, and a raised, unsettled one while you lie still marks REM. Each morning Tonight shows how you recovered against your own usual (after 4 nights). If your sleeping heart rate and breathing are both up, it warns that you may be coming down with something, often before you feel it.</p>
 <div class="tip">Watch data can take a while to arrive: watches sync to their own app first. If last night is missing, open the watch's app, let it sync, then reopen Nightwise.</div>`],
 ['Alarms',`<ul><li><b>Smart wake window:</b> rings at a light moment up to 15, 30 or 45 minutes early (needs tracking that night).</li>
 <li><b>Follow my plan:</b> the alarm moves with your body clock's ideal wake time.</li>
@@ -767,7 +788,7 @@ window.nwHealthResult=js=>{let d;try{d=JSON.parse(js)}catch(e){d={ok:false,error
  if(!d.ok){$('#hcNote').textContent=d.error||'Health Connect import failed';toast(d.error||'Import failed');return}
  const linked=S.sample?0:attachWatch(d.sessions);if(linked)toast(`Watch stages added to ${linked} tracked night${linked>1?'s':''}`);const r=parseHealth(d.sessions);if(r.error){$('#hcNote').textContent=r.error;return}
  if(!d.history)r.note=' Health Connect only shared the last 30 days. Allow "access past data" in Health Connect settings to bring in older nights.';
- $('#hcNote').textContent='';reviewImport(r,'Health Connect','#hcNote')};
+ $('#hcNote').textContent='';reviewImport(r,'Health Connect','#hcNote');setTimeout(()=>vitSync(true),500)};
 // Cross-reference: when a watch (Samsung Health, Fitbit, Pixel Watch…) recorded the same night Nightwise tracked, its stages
 // are attached to that night. The curve and stage shares then follow the watch, and time to fall asleep, wakings and
 // restlessness come from it too; the phone's own figures are kept, and its sounds stay on the graph.
@@ -781,9 +802,54 @@ function attachWatch(sessions){let n=0;const W=(sessions||[]).filter(x=>x&&x.ori
 // Automatic sync: new nights from the last 2 weeks are added quietly (same rules as an import: a day you already have is kept).
 window.nwHealthSync=js=>{let d;try{d=JSON.parse(js)}catch(e){return}if(!d||!d.ok)return;const linked=S.sample?0:attachWatch(d.sessions);const r=parseHealth(d.sessions);if(r.error||!r.nights){if(linked){refresh();toast(`Watch stages added to ${linked} tracked night${linked>1?'s':''}`)}return}
  const have=new Set(S.sample?[]:S.nights.map(x=>ymd(new Date(x.wake)))),fresh=r.nights.filter(x=>!have.has(ymd(new Date(x.wake)))&&x.wake<Date.now());if(!fresh.length){if(linked){refresh();toast(`Watch stages added to ${linked} tracked night${linked>1?'s':''}`)}return}
- if(S.sample){S.nights=[];S.checks=[];S.sample=false}S.nights=S.nights.concat(fresh);save();refresh();toast(`Added ${fresh.length} night${fresh.length>1?'s':''} from ${r.sources.replace(/ \(\d+\)/g,'')}`)};
+ if(S.sample){S.nights=[];S.checks=[];S.sample=false}S.nights=S.nights.concat(fresh);save();refresh();setTimeout(()=>vitSync(true),500);toast(`Added ${fresh.length} night${fresh.length>1?'s':''} from ${r.sources.replace(/ \(\d+\)/g,'')}`)};
 function hcAutoSync(){if(!NAT||!S.settings.hcAuto||!window.Android.hcSync)return;const now=Date.now();if(now-(hcSyncAt||0)<30*6e4)return;hcSyncAt=now;try{window.Android.hcSync(14)}catch(e){}}
 let hcSyncAt=0;setTimeout(()=>{try{hcAutoSync()}catch(e){}},1500);
+/* ---------- Watch vitals: heart rate, HRV, blood oxygen and breathing rate while asleep (Health Connect) ---------- */
+// Each night of the last 30 days is read once (nights from the last 2 days are retried while the watch catches up).
+// Quiet: never shows a permission screen; if nothing is allowed yet, the Health Connect card offers a button.
+let vitAt=0,vitNo=false;
+function vitSync(force){if(!NAT||S.sample||!window.Android.hcVitals)return;let hc=false;try{hc=window.Android.hcAvailable()}catch(e){}if(!hc)return;
+ const now=Date.now(),L=S.nights.filter(x=>x.wake>now-30*D&&x.wake<now&&x.wake-x.bed<20*H&&(!x.vt||x.vt.none&&x.wake>now-2*D&&now-(x.vt.at||0)>2*H)).sort((a,b)=>a.wake-b.wake).slice(-35);if(!L.length)return;
+ const wait=vitNo||L.every(x=>x.vt)?30*6e4:2e4;if(!force&&now-vitAt<wait)return;vitAt=now;
+ try{window.Android.hcVitals(JSON.stringify(L.map(x=>[String(x.id),Math.round(x.bed),Math.round(x.wake)])))}catch(e){}}
+const vMed=a=>{const v=a.filter(x=>x!=null&&isFinite(x)).sort((x,y)=>x-y);return v.length?(v.length%2?v[v.length>>1]:(v[v.length/2-1]+v[v.length/2])/2):null};
+const r1=v=>v==null?null:Math.round(v*10)/10;
+// One night's readings → {t0, hr: 5-minute heart rate (0 = none), s: {hr, hrLo, hrv, spo2, spo2lo, rr}}, or null if empty.
+function vitParse(r){const pts=a=>(Array.isArray(a)?a:[]).filter(p=>Array.isArray(p)&&isFinite(p[1])).map(p=>+p[1]);
+ const hr=(Array.isArray(r.hr)?r.hr:[]).slice(0,400).map(b=>b>=25&&b<=230?Math.round(b):0),hb=hr.filter(b=>b>0).sort((a,b)=>a-b);
+ const hrv=pts(r.hrv).filter(v=>v>2&&v<300),sp=pts(r.spo2).filter(v=>v>=70&&v<=100).sort((a,b)=>a-b),rr=pts(r.rr).filter(v=>v>=5&&v<=40),s={};
+ if(hb.length>=12){s.hr=Math.round(vMed(hb));s.hrLo=hb[Math.floor(hb.length*.1)]}
+ if(hrv.length)s.hrv=Math.round(vMed(hrv));if(sp.length>=3){s.spo2=r1(sp.reduce((a,b)=>a+b,0)/sp.length);s.spo2lo=sp[Math.floor(sp.length*.05)]}if(rr.length)s.rr=r1(vMed(rr));
+ if(!Object.keys(s).length)return null;return {t0:+r.t0||0,...(hb.length>=12?{hr}:{}),s}}
+function cleanVt(v){if(!v||typeof v!=='object')return null;if(v.none)return null;const s={};['hr','hrLo','hrv','spo2','spo2lo','rr'].forEach(k=>{if(v.s&&isFinite(v.s[k])&&v.s[k]!==null)s[k]=r1(+v.s[k])});if(!Object.keys(s).length)return null;
+ return {t0:+v.t0||0,...(Array.isArray(v.hr)?{hr:v.hr.slice(0,400).map(b=>clamp(Math.round(+b||0),0,230))}:{}),s}}
+window.nwVitals=js=>{let d;try{d=JSON.parse(js)}catch(e){return}if(!d||!d.ok)return;vitNo=!d.granted;drawVitBtn();if(!d.granted)return;
+ const by=new Map(S.nights.map(x=>[String(x.id),x]));let n=0;(d.nights||[]).forEach(r=>{const x=by.get(String(r.id));if(!x)return;const v=vitParse(r);if(!v&&x.vt&&!x.vt.none)return;x.vt=v||{none:1,at:Date.now()};x.mt=Date.now();n++});if(n)save()};
+window.nwVitalsPerm=js=>{let ok=false;try{ok=JSON.parse(js).granted}catch(e){}if(!ok){toast('Heart and breathing data weren’t allowed in Health Connect');return}
+ vitNo=false;drawVitBtn();S.nights.forEach(x=>{if(x.vt&&x.vt.none)delete x.vt});toast('Reading heart and breathing data from your watch');vitSync(true)};
+function drawVitBtn(){const b=$('#hcVit');if(b)b.classList.toggle('hide',!vitNo||!NAT||!window.Android.hcAskVitals)}
+setTimeout(()=>{try{vitSync()}catch(e){}},2500);
+/* Morning recovery: last night's sleeping heart rate, HRV, breathing rate and blood oxygen against your own usual
+   (median of the previous 5 weeks, at least 4 nights). A raised sleeping heart rate and faster breathing together are
+   the most reliable early sign of a cold or flu coming on, often a day or two before you feel it. */
+function recovery(){if(S.sample)return null;const V=S.nights.filter(x=>x.vt&&x.vt.s).sort((a,b)=>a.wake-b.wake),L=V[V.length-1];if(!L||L.wake>Date.now()||Date.now()-L.wake>16*H)return null;
+ const s=L.vt.s,B=V.filter(x=>x!==L&&x.wake>L.wake-35*D&&x.wake<L.wake-6*H),MIN={hr:2,hrv:5,rr:.4,spo2:.7};
+ const base=k=>{const v=B.map(x=>x.vt.s[k]).filter(x=>x!=null&&isFinite(x));if(v.length<4)return null;const md=vMed(v);return {md,sd:Math.max(MIN[k],1.4826*vMed(v.map(x=>Math.abs(x-md))))}};
+ const out={s,flags:[],good:0,n:B.filter(x=>x.vt.s.hr!=null||x.vt.s.hrv!=null).length,known:0};let b;
+ if(s.hr!=null&&(b=base('hr'))){out.known++;const dv=s.hr-b.md;if(dv>=Math.max(4,2*b.sd))out.flags.push(['hr',`sleeping heart rate was ${Math.round(dv)} bpm above your usual`]);else if(dv<=-1)out.good++}
+ if(s.hrv!=null&&(b=base('hrv'))){out.known++;const dv=s.hrv-b.md;if(-dv>=Math.max(.2*b.md,2*b.sd))out.flags.push(['hrv',`HRV was ${Math.round(-dv/b.md*100)}% below your usual`]);else if(dv>=0)out.good++}
+ if(s.rr!=null&&(b=base('rr'))){out.known++;const dv=s.rr-b.md;if(dv>=Math.max(1,2*b.sd))out.flags.push(['rr',`breathing was ${dv.toFixed(1)} breaths a minute faster than usual`])}
+ if(s.spo2!=null&&(b=base('spo2'))){out.known++;const dv=s.spo2-b.md;if(-dv>=Math.max(1.5,2*b.sd))out.flags.push(['spo2',`blood oxygen was ${(-dv).toFixed(1)} points lower than usual`])}
+ const has=k=>out.flags.some(f=>f[0]===k);out.level=!out.known?'learning':(out.flags.length>=2&&(has('hr')||has('rr')))?'sick':out.flags.length?'strain':out.good?'good':'ok';return out}
+function vitNums(s){const p=[];if(s.hr!=null)p.push(`heart ${s.hr} bpm`);if(s.hrv!=null)p.push(`HRV ${s.hrv} ms`);if(s.rr!=null)p.push(`breathing ${s.rr}/min`);if(s.spo2!=null)p.push(`SpO₂ ${s.spo2}%`);return p}
+function drawBody(){const el=$('#bodyLine'),r=recovery();el.classList.toggle('hide',!r);if(!r)return;const nums=vitNums(r.s).join(' · '),j=a=>{const t=a.map(f=>f[1]);return t.length>1?t.slice(0,-1).join(', ')+' and '+t[t.length-1]:t[0]};
+ el.innerHTML=r.level==='sick'?`<b style="color:var(--dawn)">♥ Your body may be fighting something off.</b> Last night your ${esc(j(r.flags))}. Go easy today and get to bed on time.`
+  :r.level==='strain'?`<b style="color:#e2a55b">♥ Not fully recovered.</b> Last night your ${esc(j(r.flags))}. Take it a little easier today.`
+  :r.level==='learning'?`<span class="muted">♥ Last night: ${esc(nums)}. Learning your usual (${Math.min(r.n,3)} of 4 nights).</span>`
+  :`<b style="color:var(--sea)">♥ ${r.level==='good'?'Well recovered':'Recovered as usual'}.</b> <span class="muted">${esc(nums)}, ${r.level==='good'?'at or better than':'close to'} your usual.</span>`}
+function vitLine(n){const s=n&&n.vt&&n.vt.s;if(!s)return '';const p=vitNums(s).map(x=>x[0].toUpperCase()+x.slice(1));if(s.hrLo!=null&&s.hr!=null)p[0]+=` (lowest ${s.hrLo})`;if(s.spo2lo!=null&&s.spo2lo<90)p.push(`SpO₂ dipped to ${s.spo2lo}%`);
+ return `<p class="small muted" style="margin:6px 0 0">♥ While asleep: ${esc(p.join(' · '))}</p>`}
 // Sleep stages to save with a tracked night: still → deep, some movement → light, 10+ min restless → awake, before falling asleep → awake.
 function hcStages(n){const c=nightCurve(n);if(!c)return [];const step=c.step*6e4,code={deep:5,light:4,rem:6,awake:1},raw=[];
  c.stage.forEach((x,i)=>{if(!code[x])return;const a=Math.max(c.t0+i*step,n.bed),b=Math.min(c.t0+(i+1)*step,n.wake);if(b>a)raw.push([a,b,code[x]])});
@@ -1618,7 +1684,7 @@ function drawGrowth(m){const prog=Math.min(1,(Math.min(m.n,30)/30)*.6+(Math.min(
  $('#growth').innerHTML=`<div class="moonrow">${moonSVG(Math.max(prog,m.stage/4))}<div><h3 style="margin:0">${STAGES[m.stage][0]}</h3><div class="muted small">${STAGES[m.stage][1]}</div></div></div>
  <div class="bar" style="margin:14px 0 8px"><i style="width:${Math.round(prog*100)}%"></i></div><p class="small" style="margin:0">${nextStep(m)}</p>
  <p class="small muted" style="margin:6px 0 0">${m.n} nights · ${m.r} rated · ${m.chk} check-ins</p>`}
-function drawTonight(m){drawDial(m);
+function drawTonight(m){drawDial(m);drawBody();
  $('#planLbl').textContent=m.stepped?"Tonight's step toward your ideal bedtime":"Tonight's target bedtime";
  $('#bedBig').textContent=fmtN(m.bedTarget);
  $('#wakeLine').innerHTML=`Wake ${esc(fmtN(m.wake))}${m.wakeSrc==='fixed'?' (fixed)':m.wakeSrc==='shift'?' (shift plan)':m.wakeSrc==='set'?' ('+esc(m.wakeLbl)+' alarm)':m.wakeSrc==='alarm'?' (your usual alarm on '+m.planDow+')':' (natural)'} · ${m.stepped?`lights out by ${esc(fmtN(m.onset))}, easing 20 min a night toward ${esc(fmtN(m.bedIdeal+m.lat))}`:`lights out by ${esc(fmtN(m.onset))}${/debt/.test(m.planNote||'')?' (30 min early to repay sleep debt)':m.planCapped?' (sleep compression)':m.planLate?' (after your evening plans)':''}`}`;
@@ -1760,7 +1826,7 @@ $('#acto').onclick=e=>{const b=e.target.closest('.ar');if(!b)return;const n=S.ni
 $('#saveWake').onclick=()=>{S.settings.fixedWake=$('#fixedWake').value||'';S.settings.fixedDays=$('#fixedDays').value;save();toast(S.settings.fixedWake?'Plan now builds back from your wake time':'Cleared')};
 $('#clearWake').onclick=()=>{S.settings.fixedWake='';save()};$('#fixedDays').onchange=()=>{if(S.settings.fixedWake){S.settings.fixedDays=$('#fixedDays').value;save()}};
 $('#exportBtn').onclick=saveExport;
-function restoreBackup(j){try{if(!j||!Array.isArray(j.nights))throw 0;const ok=j.nights.filter(n=>n&&isFinite(n.bed)&&isFinite(n.wake)&&n.wake>n.bed).map(n=>({id:String(n.id||('n'+n.wake)),bed:+n.bed,wake:+n.wake,lat:+n.lat||0,ups:+n.ups||0,alarm:!!n.alarm,mood:n.mood?clamp(+n.mood,1,5):null,energy:n.energy?clamp(+n.energy,1,5):null,tags:Array.isArray(n.tags)?n.tags.map(String).slice(0,20):[],note:String(n.note||'').slice(0,400),...(isFinite(n.tzo)&&Math.abs(n.tzo)<=900?{tzo:+n.tzo}:{}),...(n.src==='sleepcycle'||n.src==='hc'?{src:n.src}:{}),...(n.origin?{origin:String(n.origin).slice(0,40)}:{}),...Object.fromEntries(['scq','reg','hr','steps','mph','snore','asleep','temp','deep','rem','light','awake'].filter(k=>isFinite(n[k])&&n[k]!==null).map(k=>[k,Math.round(+n[k])])),...(n.city?{city:String(n.city).slice(0,40)}:{}),...(n.mv&&Array.isArray(n.mv.v)?{mv:{t0:+n.mv.t0||0,step:+n.mv.step||5,v:n.mv.v.slice(0,400).map(v=>clamp(+v||0,0,100)),...(n.mv.heard?{heard:1}:{}),...(n.mv.abs?{abs:1}:{}),...(n.mv.felt?{felt:1}:{}),...(Array.isArray(n.mv.bg)?{bg:n.mv.bg.slice(0,20).map(v=>+v||0)}:{}),...(Array.isArray(n.mv.gap)?{gap:n.mv.gap.slice(0,400).map(v=>v?1:0)}:{})},restless:n.restless!=null?clamp(+n.restless||0,0,100):null}:{}),...(Array.isArray(n.ws)?{ws:n.ws.filter(w=>Array.isArray(w)&&w.length===3).slice(0,600).map(w=>[+w[0]||0,+w[1]||0,Math.round(+w[2]||0)]),wsFrom:String(n.wsFrom||'').slice(0,40)}:{}),...(n.snd&&typeof n.snd==='object'?{snd:cleanSnd(n.snd)}:{})}));if(!ok.length)throw 0;
+function restoreBackup(j){try{if(!j||!Array.isArray(j.nights))throw 0;const ok=j.nights.filter(n=>n&&isFinite(n.bed)&&isFinite(n.wake)&&n.wake>n.bed).map(n=>({id:String(n.id||('n'+n.wake)),bed:+n.bed,wake:+n.wake,lat:+n.lat||0,ups:+n.ups||0,alarm:!!n.alarm,mood:n.mood?clamp(+n.mood,1,5):null,energy:n.energy?clamp(+n.energy,1,5):null,tags:Array.isArray(n.tags)?n.tags.map(String).slice(0,20):[],note:String(n.note||'').slice(0,400),...(isFinite(n.tzo)&&Math.abs(n.tzo)<=900?{tzo:+n.tzo}:{}),...(n.src==='sleepcycle'||n.src==='hc'?{src:n.src}:{}),...(n.origin?{origin:String(n.origin).slice(0,40)}:{}),...Object.fromEntries(['scq','reg','hr','steps','mph','snore','asleep','temp','deep','rem','light','awake'].filter(k=>isFinite(n[k])&&n[k]!==null).map(k=>[k,Math.round(+n[k])])),...(n.city?{city:String(n.city).slice(0,40)}:{}),...(n.mv&&Array.isArray(n.mv.v)?{mv:{t0:+n.mv.t0||0,step:+n.mv.step||5,v:n.mv.v.slice(0,400).map(v=>clamp(+v||0,0,100)),...(n.mv.heard?{heard:1}:{}),...(n.mv.abs?{abs:1}:{}),...(n.mv.felt?{felt:1}:{}),...(Array.isArray(n.mv.bg)?{bg:n.mv.bg.slice(0,20).map(v=>+v||0)}:{}),...(Array.isArray(n.mv.gap)?{gap:n.mv.gap.slice(0,400).map(v=>v?1:0)}:{})},restless:n.restless!=null?clamp(+n.restless||0,0,100):null}:{}),...(Array.isArray(n.ws)?{ws:n.ws.filter(w=>Array.isArray(w)&&w.length===3).slice(0,600).map(w=>[+w[0]||0,+w[1]||0,Math.round(+w[2]||0)]),wsFrom:String(n.wsFrom||'').slice(0,40)}:{}),...(n.snd&&typeof n.snd==='object'?{snd:cleanSnd(n.snd)}:{}),...(cleanVt(n.vt)?{vt:cleanVt(n.vt)}:{})}));if(!ok.length)throw 0;
   ask('Replace your data with this backup?',`${ok.length} nights will replace what's here now.`,()=>{S.nights=ok;S.checks=(Array.isArray(j.checks)?j.checks:[]).filter(c=>c&&isFinite(c.t)&&c.e>=1&&c.e<=5).map(c=>({t:+c.t,e:+c.e}));S.settings=cleanSettings(j.settings);if(j.routine&&typeof j.routine==='object'){S.routine={};Object.entries(j.routine).slice(-400).forEach(([k,v])=>{if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&Array.isArray(v))S.routine[k]=v.filter(Number.isInteger).slice(0,10)})}if(Array.isArray(j.alarms))S.alarms=j.alarms.slice(0,30).filter(a=>a&&Number.isInteger(a.h)&&Number.isInteger(a.m)).map(a=>({id:String(a.id||'a'+Math.random().toString(36).slice(2)),h:clamp(a.h,0,23),m:clamp(a.m,0,59),days:(Array.isArray(a.days)?a.days:[]).filter(d=>Number.isInteger(d)&&d>=0&&d<7),label:String(a.label||'').slice(0,40),on:!!a.on,win:[0,15,30,45].includes(a.win)?a.win:0,snooze:[0,5,9,15,-1].includes(a.snooze)?a.snooze:9,snzMax:[0,1,2,3].includes(a.snzMax)?a.snzMax:0,chal:['none','math','math3'].includes(a.chal)?a.chal:'none',sound:a.sound==='loud'?'loud':'gentle',vib:a.vib!==false,follow:!!a.follow,check:!!a.check,soundUri:typeof a.soundUri==='string'&&/^content:\/\//.test(a.soundUri)?a.soundUri.slice(0,500):'',soundName:String(a.soundName||'').slice(0,60)}));
   if(j.seed&&typeof j.seed==='object'){const z={};['workWake','msfsc','sdf','need'].forEach(k=>{if(isFinite(j.seed[k]))z[k]=+j.seed[k]});S.seed=z}
   if(j.naps&&typeof j.naps==='object'){S.naps={};Object.entries(j.naps).slice(-400).forEach(([k,v])=>{if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&isFinite(v))S.naps[k]=clamp(Math.round(+v),0,600)})}
@@ -1957,6 +2023,7 @@ $('#trendCard').onclick=e=>{if(e.target.id==='trendMore'){trendAll=!trendAll;dra
 $('#hcImport').onclick=()=>{$('#hcNote').textContent='Asking Health Connect…';try{window.Android.hcImport()}catch(e){$('#hcNote').textContent='Health Connect is not available'}};
 $('#privBtn').onclick=()=>{if(NAT&&window.Android.openPrivacy){try{window.Android.openPrivacy();return}catch(e){}}ask('Privacy','Nightwise keeps your sleep data on this device. It has no ads, analytics or accounts, and never sends your nights, sound or answers to the developer or anyone else. Sound is analysed on the device; recordings are optional and kept for 14 nights. Health Connect data is read and written only if you allow it, and used only for sleep tracking and planning. You can export or delete everything from this card.',()=>{})};
 $('#repGo').onclick=()=>openReport(+$('#repDays').value);
+$('#hcVit').onclick=()=>{try{window.Android.hcAskVitals()}catch(e){toast('Health Connect isn’t available')}};
 $('#hcAuto').onchange=()=>{S.settings.hcAuto=$('#hcAuto').checked;save();if(S.settings.hcAuto){hcSyncAt=Date.now();try{window.Android.hcImport()}catch(e){}}};
 $('#hcWrite').onchange=()=>{S.settings.hcWrite=$('#hcWrite').checked;save();if(S.settings.hcWrite){try{window.Android.hcRequest()}catch(e){}}};
 $('#routineCard').onclick=e=>{const b=e.target.closest('button');if(!b)return;
@@ -2068,7 +2135,7 @@ $('#phoneCard').onclick=e=>{if(e.target.id==='permBtn'){try{window.Android.openE
 window.nwBack=()=>{if(smOpen){closeSleepMode();smHidden=true;refresh();return true}if(!$('#guide').classList.contains('hide')){closeGuide();return true}if(!$('#report').classList.contains('hide')){$('#report').classList.add('hide');$('#report').innerHTML='';return true}if($('#tonight').classList.contains('hide')){show('tonight');return true}return false};
 window.nwQuick=()=>{show('tonight');const c=$('#qlCard');if(c.classList.contains('hide')){toast('Last night is already logged');return}c.scrollIntoView({block:'center'});c.animate&&c.animate([{boxShadow:'0 0 0 3px #5cb6a8'},{boxShadow:'0 0 0 0 transparent'}],{duration:1400})};
 window.nwShow=t=>{if(['tonight','log','rhythm','alarms','journal'].includes(t))show(t)};
-window.nwResume=()=>{pullAlarms();refresh();hcAutoSync();drawUpdate();if(NAT&&!smHidden){const ns=natState();if(ns&&ns.active&&!ns.stoppedAt)openSleepMode()}if($('#introDlg').open)drawIntro()};
+window.nwResume=()=>{pullAlarms();refresh();hcAutoSync();vitSync();drawUpdate();if(NAT&&!smHidden){const ns=natState();if(ns&&ns.active&&!ns.stoppedAt)openSleepMode()}if($('#introDlg').open)drawIntro()};
 
 /* ---------- boot ---------- */
 loadLocal();stampAfterLoad();refresh();formFill(null);

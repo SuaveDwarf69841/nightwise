@@ -82,6 +82,12 @@ fun main() {
     for (ms in 0L..180_000L step 500L) { val g = Logic.alarmGain(ms); if (g < prev) mono = false; if (prev > 0) maxStep = maxOf(maxStep, db(g) - db(prev)); prev = g }
     check("gentle alarm never jumps (≤0.2 dB per half-second step)", mono && maxStep <= 0.2, "%.3f dB".format(maxStep))
 
+    // Watch heart rate averaged into 5-minute bins for the sleep curve
+    val h0 = 1_000_000_000_000L; val m5 = 300_000L
+    val hb = Logic.binMeans(listOf(h0 to 50.0, h0 + 60_000 to 54.0, h0 + m5 * 2 + 1 to 61.0, h0 + m5 * 2 + 2 to 300.0, h0 - 1 to 70.0, h0 + m5 * 3 to 80.0), h0, h0 + m5 * 3)
+    check("heart rate bins: averages, gaps are 0, junk and outside samples ignored", hb.toList() == listOf(52, 0, 61), hb.toList().toString())
+    check("heart rate bins: a partial last bin counts, empty night gives none", Logic.binMeans(emptyList(), h0, h0 + m5 + 1).size == 2 && Logic.binMeans(emptyList(), h0, h0).isEmpty())
+
     println(if (failed == 0) "KOTLIN TESTS OK" else "KOTLIN TESTS FAIL ($failed)")
     if (failed > 0) System.exit(1)
 }

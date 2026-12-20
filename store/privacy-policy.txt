@@ -10,7 +10,7 @@ What Nightwise stores on your phone
 • Files you import from Sleep Cycle.
 
 Health Connect
-If you allow it, Nightwise reads sleep sessions (including sleep stages and past data) from Health Connect, so it can learn your sleep need and body clock from apps such as Samsung Health. If you turn on "Save nights I track here", nights recorded by Nightwise are written to Health Connect so your other apps can use them. Nightwise uses this data only to provide its sleep tracking, insights and planning, never for advertising, and doesn't transfer it to anyone. You can change these permissions in Health Connect at any time.
+If you allow it, Nightwise reads sleep sessions (including sleep stages and past data) from Health Connect, so it can learn your sleep need and body clock from apps such as Samsung Health. If you allow heart rate, heart rate variability, blood oxygen and respiratory rate, Nightwise reads those readings from the hours you were asleep, to sharpen its sleep stages and to tell you in the morning how well you recovered. If you turn on "Save nights I track here", nights recorded by Nightwise are written to Health Connect so your other apps can use them. Nightwise uses this data only to provide its sleep tracking, insights and planning, never for advertising, and doesn't transfer it to anyone. You can change these permissions in Health Connect at any time.
 
 Permissions
 Notifications (alarms and reminders), exact alarms (so alarms ring on time), full-screen alarms (to show the alarm on the lock screen), motion sensors and a foreground service (to track overnight), microphone (only if you turn on listening), starting after a restart (to keep alarms set), and internet (only to check GitHub for updates, on copies not installed from Google Play).

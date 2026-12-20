@@ -4,6 +4,11 @@ import android.content.Context
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.HeartRateRecord
+import androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord
+import androidx.health.connect.client.records.OxygenSaturationRecord
+import androidx.health.connect.client.records.Record
+import androidx.health.connect.client.records.RespiratoryRateRecord
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.metadata.Metadata
 import androidx.health.connect.client.request.ReadRecordsRequest
@@ -18,6 +23,12 @@ import java.time.ZoneId
 object Health {
     val READ = HealthPermission.getReadPermission(SleepSessionRecord::class)
     val WRITE = HealthPermission.getWritePermission(SleepSessionRecord::class)
+    private val HR = HealthPermission.getReadPermission(HeartRateRecord::class)
+    private val HRV = HealthPermission.getReadPermission(HeartRateVariabilityRmssdRecord::class)
+    private val SPO2 = HealthPermission.getReadPermission(OxygenSaturationRecord::class)
+    private val RR = HealthPermission.getReadPermission(RespiratoryRateRecord::class)
+    /** Overnight heart rate, HRV, blood oxygen and breathing rate from a watch: they sharpen stages and show recovery. */
+    val VITALS = setOf(HR, HRV, SPO2, RR)
 
     fun available(ctx: Context): Boolean =
         HealthConnectClient.getSdkStatus(ctx) == HealthConnectClient.SDK_AVAILABLE
@@ -32,6 +43,7 @@ object Health {
 
     fun wanted(client: HealthConnectClient): Set<String> {
         val s = mutableSetOf(READ, WRITE)
+        s.addAll(VITALS)
         if (historySupported(client)) s.add(HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY)
         return s
     }
@@ -103,6 +115,51 @@ object Health {
                 last = to
             }
         } catch (_: Exception) { return emptyList() }
+        return out
+    }
+
+    /**
+     * Overnight vitals for each night in [windowsJson] ([[id, startMs, endMs], …], at most 40): heart rate as 5-minute
+     * averages ("hr", 0 = no reading) and the HRV (ms), SpO2 (%) and breathing rate (per minute) readings as [timeMs, value].
+     * Only the kinds the person allowed are read.
+     */
+    suspend fun readVitals(client: HealthConnectClient, granted: Set<String>, windowsJson: String): String {
+        val out = JSONArray()
+        val a = try { JSONArray(windowsJson) } catch (_: Exception) { JSONArray() }
+        for (i in 0 until minOf(a.length(), 40)) {
+            val w = a.optJSONArray(i) ?: continue
+            val id = w.optString(0); val start = w.optLong(1); val end = w.optLong(2)
+            if (id.isEmpty() || end <= start || end - start > 20 * 3_600_000L) continue
+            val range = TimeRangeFilter.between(Instant.ofEpochMilli(start), Instant.ofEpochMilli(end))
+            val o = JSONObject().put("id", id).put("t0", start)
+            if (granted.contains(HR)) {
+                val samples = readRange<HeartRateRecord>(client, range)
+                    .flatMap { r -> r.samples.map { it.time.toEpochMilli() to it.beatsPerMinute.toDouble() } }
+                val bins = Logic.binMeans(samples, start, end)
+                if (bins.any { it > 0 }) o.put("hr", JSONArray(bins.toList()))
+            }
+            if (granted.contains(HRV)) o.put("hrv", points(readRange<HeartRateVariabilityRmssdRecord>(client, range).map { it.time.toEpochMilli() to it.heartRateVariabilityMillis }))
+            if (granted.contains(SPO2)) o.put("spo2", points(readRange<OxygenSaturationRecord>(client, range).map { it.time.toEpochMilli() to it.percentage.value }))
+            if (granted.contains(RR)) o.put("rr", points(readRange<RespiratoryRateRecord>(client, range).map { it.time.toEpochMilli() to it.rate }))
+            out.put(o)
+        }
+        return JSONObject().put("ok", true).put("granted", true).put("nights", out).toString()
+    }
+
+    private fun points(p: List<Pair<Long, Double>>): JSONArray {
+        val a = JSONArray()
+        for ((t, v) in p.sortedBy { it.first }.take(400)) if (!v.isNaN()) a.put(JSONArray().put(t).put(Math.round(v * 10) / 10.0))
+        return a
+    }
+
+    private suspend inline fun <reified T : Record> readRange(client: HealthConnectClient, range: TimeRangeFilter): List<T> {
+        val out = ArrayList<T>()
+        var token: String? = null
+        do {
+            val resp = client.readRecords(ReadRecordsRequest(recordType = T::class, timeRangeFilter = range, pageSize = 1000, pageToken = token))
+            out.addAll(resp.records)
+            token = resp.pageToken
+        } while (!token.isNullOrEmpty() && out.size < 5000)
         return out
     }
 

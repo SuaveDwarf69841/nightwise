@@ -292,6 +292,14 @@ class Bridge(private val act: MainActivity) {
     @JavascriptInterface
     fun printPage(title: String) = act.printPage(title)
 
+    /** Heart rate, HRV, SpO2 and breathing rate for nights ([[id, startMs, endMs], …]); replies through nwVitals. */
+    @JavascriptInterface
+    fun hcVitals(windows: String) = act.healthVitals(windows)
+
+    /** Asks for heart and breathing data in Health Connect; replies through nwVitalsPerm. */
+    @JavascriptInterface
+    fun hcAskVitals() = act.healthAskVitals()
+
     /** Quietly reads the last [days] days if reading is already allowed; replies through nwHealthSync. */
     @JavascriptInterface
     fun hcSync(days: Int) = act.healthSync(days)
