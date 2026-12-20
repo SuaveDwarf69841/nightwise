@@ -82,6 +82,18 @@ fun main() {
     for (ms in 0L..180_000L step 500L) { val g = Logic.alarmGain(ms); if (g < prev) mono = false; if (prev > 0) maxStep = maxOf(maxStep, db(g) - db(prev)); prev = g }
     check("gentle alarm never jumps (≤0.2 dB per half-second step)", mono && maxStep <= 0.2, "%.3f dB".format(maxStep))
 
+    // Journal file: atomic save, falls back to the previous copy, refuses broken text
+    val dir = java.nio.file.Files.createTempDirectory("nwj").toFile(); val jf = java.io.File(dir, "journal.json")
+    check("no journal yet reads as empty", Logic.readJournal(jf) == "")
+    val big = "{\"nights\":[" + (1..20000).joinToString(",") { "{\"id\":\"n$it\",\"note\":\"ünïcode ☾\"}" } + "]}"
+    check("large journal saves and reads back exactly", Logic.writeJournal(jf, big) && Logic.readJournal(jf) == big, "${big.length} chars")
+    check("second save keeps the first as .bak", Logic.writeJournal(jf, "{\"v\":2}") && Logic.readJournal(jf) == "{\"v\":2}" && java.io.File(dir, "journal.json.bak").readText() == big)
+    check("empty or cut-short text is refused", !Logic.writeJournal(jf, "") && !Logic.writeJournal(jf, "{\"nights\":[") && Logic.readJournal(jf) == "{\"v\":2}")
+    jf.writeText("{\"nights\":[{\"id\""); check("a damaged journal falls back to .bak", Logic.readJournal(jf) == big)
+    jf.delete(); check("a missing journal falls back to .bak", Logic.readJournal(jf) == big)
+    check("no temp file left behind", !java.io.File(dir, "journal.json.tmp").exists())
+    dir.deleteRecursively()
+
     println(if (failed == 0) "KOTLIN TESTS OK" else "KOTLIN TESTS FAIL ($failed)")
     if (failed > 0) System.exit(1)
 }

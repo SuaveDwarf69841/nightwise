@@ -1,5 +1,7 @@
 package com.nightwise.app
 
+import java.io.File
+import java.io.FileOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.Calendar
@@ -31,6 +33,32 @@ data class AlarmSpec(
 )
 
 object Logic {
+    /**
+     * Saves the journal so a crash or power cut mid-write can never leave a broken file:
+     * the text goes to a temp file that is synced to disk, the current copy becomes .bak, then the temp file takes its place.
+     */
+    fun writeJournal(f: File, text: String): Boolean {
+        if (!looksWhole(text)) return false
+        return try {
+            f.parentFile?.mkdirs()
+            val tmp = File(f.path + ".tmp")
+            FileOutputStream(tmp).use { it.write(text.toByteArray(Charsets.UTF_8)); it.fd.sync() }
+            val bak = File(f.path + ".bak")
+            if (f.exists()) { bak.delete(); if (!f.renameTo(bak)) f.copyTo(bak, true) }
+            tmp.renameTo(f) || run { tmp.copyTo(f, true); tmp.delete(); true }
+        } catch (_: Exception) { false }
+    }
+
+    /** The saved journal, or the copy before it if the newest is missing or cut short; "" if there is none. */
+    fun readJournal(f: File): String {
+        for (c in listOf(f, File(f.path + ".bak"))) {
+            try { if (c.exists()) { val t = c.readText(); if (looksWhole(t)) return t } } catch (_: Exception) { }
+        }
+        return ""
+    }
+
+    private fun looksWhole(t: String): Boolean { val s = t.trim(); return s.length > 1 && s.startsWith("{") && s.endsWith("}") }
+
     /** Volume slider (0..100) to loudness. Hearing is logarithmic, so a straight slider puts nearly all the change in
      *  the bottom quarter; squaring it spreads quiet, bedtime-level sounds across most of the slider. */
     fun soundGain(percent: Int): Double { val p = percent.coerceIn(0, 100) / 100.0; return p * p }
