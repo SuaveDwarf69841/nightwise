@@ -134,26 +134,20 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
    <div class="row" id="quick"></div>
   </div>
  </div>
- <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Your energy today</h2><span class="tag" id="curveTag"></span></div>
+ <details class="card" id="energyCard"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px"><div><h2 style="margin:0">Your energy today</h2><div class="small muted" id="energySum"></div></div><span class="tag" id="curveTag"></span></summary>
   <p class="muted small" id="curveNote" style="margin:6px 0 4px"></p>
   <div class="fig" id="curveFig"><svg id="curve"></svg></div>
   <div class="row small" id="curveKeys" style="margin-top:8px"></div>
- </div>
- <div class="two">
-  <div class="card"><h3>How's your energy right now? <span class="muted small" style="font-family:Figtree,system-ui,sans-serif;font-weight:400">1 drained · 5 sharp</span></h3><p class="muted small" style="margin:0 0 10px">Quick check-ins teach the app your personal energy rhythm.</p>
-   <div class="scale" id="checkScale"></div><p class="small muted" id="checkNote" style="margin:8px 0 0"></p></div>
-  <div class="card" id="growth"></div>
- </div>
- <div class="card" id="todayCard"></div>
+  <h3 style="margin:16px 0 8px">How's your energy right now? <span class="muted small" style="font-family:Figtree,system-ui,sans-serif;font-weight:400">1 drained · 5 sharp</span></h3>
+  <div class="scale" id="checkScale"></div><p class="small muted" id="checkNote" style="margin:8px 0 0"></p>
+ </details>
+ <details class="card" id="todayCard"></details>
  <div class="card" id="routineCard"></div>
  <div class="card" id="soundCard"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Bedtime sounds</h2><span class="tag" id="sndState">off</span></div>
-  <p class="small muted" style="margin:6px 0 10px">Steady noise masks household sounds while you fall asleep. Generated on your phone, no downloads. It fades out gently at the end of the timer.</p>
-  <div class="chips" id="sndTypes"><button type="button" data-s="pink" aria-pressed="false">Pink noise</button><button type="button" data-s="brown" aria-pressed="false">Brown noise</button><button type="button" data-s="white" aria-pressed="false">White noise</button><button type="button" data-s="fan" aria-pressed="false">Fan</button><button type="button" data-s="rain" aria-pressed="false">Rain</button><button type="button" data-s="ocean" aria-pressed="false">Ocean</button></div>
-  <div class="fr" style="margin-top:12px"><div class="f"><label for="sndVol">Volume</label><input type="range" id="sndVol" min="0" max="100" value="45" style="accent-color:var(--sea);min-height:44px"></div>
+  <div class="chips" id="sndTypes" style="margin-top:10px"><button type="button" data-s="pink" aria-pressed="false">Pink noise</button><button type="button" data-s="brown" aria-pressed="false">Brown noise</button><button type="button" data-s="white" aria-pressed="false">White noise</button><button type="button" data-s="fan" aria-pressed="false">Fan</button><button type="button" data-s="rain" aria-pressed="false">Rain</button><button type="button" data-s="ocean" aria-pressed="false">Ocean</button></div>
+  <div class="fr hide" id="sndCtl" style="margin-top:12px"><div class="f"><label for="sndVol">Volume</label><input type="range" id="sndVol" min="0" max="100" value="45" style="accent-color:var(--sea);min-height:44px"></div>
   <div class="f"><label for="sndTimer">Fade out after</label><select id="sndTimer"><option value="15">15 min</option><option value="30" selected>30 min</option><option value="45">45 min</option><option value="60">1 hour</option><option value="0">Keep playing</option></select></div></div>
   <button class="btn hide" id="sndStop">Stop</button></div>
- <div class="card hide" id="weekCard"></div>
- <div class="card"><h2>What your nights are saying</h2><ul class="ins" id="insTop"></ul></div>
 </section>
 
 <section id="log" class="hide">
@@ -180,6 +174,8 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
   <div class="card" id="chronoCard"></div>
   <div class="card" id="needCard"></div>
  </div>
+ <div class="card hide" id="weekCard"></div>
+ <div class="card" id="growth"></div>
  <div class="card" id="profCard"></div>
  <div class="card" id="typePlanCard"></div>
  <div class="card" id="apneaCard"></div>
@@ -802,7 +798,7 @@ function timing(m){const fx=tagEffects(m.N).find(e=>/caffeine/i.test(e.t));let c
  const latest=bed-8;let nap=m.dip?hn(m.dip.t)-.25:wake+7;if(nap>latest)nap=latest-.33;const long=m.debt>5&&nap+1.5<=latest+.01;
  return {nap,napLen:long?90:20,napLatest:latest,cut:bed-cut,cutH:cut,why,light,dir,melo:[clamp(dlmo+1,bed-1.5,bed-.5),bed]}}
 function drawToday(m){const t=timing(m),row=(a,b,c)=>`<div class="stat"><span class="lbl">${a}</span><b style="font-size:19px;white-space:normal">${b}</b><span class="small muted">${c}</span></div>`;
- $('#todayCard').innerHTML=`<h2>Today's timing</h2><div class="stats" style="margin:0 0 8px">
+ $('#todayCard').innerHTML=`<summary style="cursor:pointer;min-height:44px;display:flex;align-items:center"><div><h2 style="margin:0">Today's timing</h2><div class="small muted">Caffeine by ${fmtN(t.cut)} · dim lights ${fmtN(t.light.avoid[0])}</div></div></summary><div class="stats" style="margin:12px 0 8px">
  ${row('Last caffeine by',fmtN(t.cut),`${t.cutH} h before bed`)}
  ${row('Get bright light',`${fmtN(t.light.get[0])} to ${fmtN(t.light.get[1])}`,t.dir==='later'?'evening light':'outdoors if you can')}
  ${row('Dim the lights from',fmtN(t.light.avoid[0]),t.dir==='later'?'avoid bright light until '+fmtN(t.light.avoid[1]):'warm, low light')}
@@ -816,7 +812,7 @@ let routineEdit=false;
 function drawRoutine(m){const items=S.settings.routine||ROUTINE,day=routineDay(),done=new Set((S.routine||{})[day]||[]),st=streak();
  const fx=tagEffects(m.N).find(e=>e.t==='Wind-down routine');
  $('#routineCard').innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="margin:0">Tonight's wind-down</h2><span class="tag ${st?'learned':''}">${st?`${st}-night streak`:'start a streak'}</span></div>
- <p class="small muted" style="margin:6px 0 10px">Tick 3 or more to count the night. Nights with the routine are compared with nights without, so you'll see whether it helps you.</p>
+ <p class="small muted" style="margin:6px 0 10px">Tick 3 or more to count the night.</p>
  ${routineEdit?`<textarea id="rText" aria-label="Routine steps, one per line">${esc(items.join('\n'))}</textarea><div class="row" style="margin-top:8px"><button class="btn pri" id="rSave">Save steps</button><button class="btn ghost" id="rReset">Use defaults</button></div>`
  :`<div class="chips" id="rList">${items.map((x,i)=>`<button type="button" data-i="${i}" aria-pressed="${done.has(i)}">${esc(x)}</button>`).join('')}</div><button class="btn ghost small" id="rEdit" style="margin-top:8px">Edit steps</button>`}
  ${fx?`<p class="small" style="margin:10px 0 0">With the routine: ${Math.abs(fx.dl)>=3?`${Math.round(Math.abs(fx.dl))} min ${fx.dl<0?'quicker':'slower'} to fall asleep`:'similar time to fall asleep'}${Math.abs(fx.dq)>=.2?`, days rated ${Math.abs(fx.dq).toFixed(1)} ${fx.dq>0?'higher':'lower'}`:''} (${fx.n} nights).</p>`:''}`}
@@ -912,7 +908,7 @@ function sndStart(kind){if(natSnd()){const mins=+$('#sndTimer').value;try{window
  drawSound()}
 function sndStopNow(quiet){if(natSnd()&&!quiet){try{window.Android.stopSleepSound()}catch(e){}sndType=null;sndEnd=0;drawSound();setTimeout(drawSound,1800);return}if(natSnd())return;clearTimeout(sndTimerId);if(sndNodes){const n=sndNodes;try{n.out.gain.cancelScheduledValues(AC.currentTime);n.out.gain.setValueAtTime(n.out.gain.value,AC.currentTime);n.out.gain.linearRampToValueAtTime(0,AC.currentTime+(quiet?.2:1.5))}catch(e){}setTimeout(()=>{try{n.src.stop();n.extra.forEach(x=>x.stop());n.out.disconnect()}catch(e){}},quiet?300:1700)}sndNodes=null;sndType=null;drawSound()}
 function drawSound(){if(natSnd()){try{const st=JSON.parse(window.Android.sleepSoundState());sndType=st.kind||null;sndEnd=+st.until||0}catch(e){}}
- document.querySelectorAll('#sndTypes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===sndType));$('#sndStop').classList.toggle('hide',!sndType);
+ document.querySelectorAll('#sndTypes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===sndType));$('#sndStop').classList.toggle('hide',!sndType);$('#sndCtl').classList.toggle('hide',!sndType);
  $('#sndState').textContent=sndType?(sndEnd?`fades out ${fmtC(locH(sndEnd))}`:'playing'):'off';$('#sndState').classList.toggle('learned',!!sndType)}
 
 /* ---------- sleep vs need over time ---------- */
@@ -1016,9 +1012,9 @@ function drawQuick(m){const el=$('#qlCard'),now=new Date(),h=now.getHours(),toda
  scale($('#qlMood'),()=>qlMood,v=>qlMood=v,true)}
 /* ---------- Rhythm layout: estimates first, then findings and charts; occasional tools folded away ---------- */
 function layoutRhythm(){const R=$('#rhythm'),tools=document.createElement('details');tools.id='toolsBox';tools.className='card';
- tools.innerHTML='<summary style="cursor:pointer;min-height:44px;display:flex;align-items:center"><div><h2 style="margin:0">Tools</h2><div class="small muted">Schedule and jet-lag planner, shift work, sleep cycles, phone features, fixed wake time</div></div></summary><div class="grid" id="toolsBody" style="margin-top:12px"></div>';
- const order=[R.querySelector('.two'),$('#profCard'),$('#typePlanCard'),$('#qTrendCard'),$('#sriCard'),$('#insCard'),$('#accCard'),$('#shiftCard'),$('#flowCard'),$('#notesCard'),$('#apneaCard'),$('#trendCard')].filter(Boolean);
- order.forEach(e=>R.appendChild(e));R.appendChild(tools);[$('#plannerCard'),$('#shiftSet'),$('#setRow')].filter(Boolean).forEach(e=>$('#toolsBody').appendChild(e))}
+ tools.innerHTML='<summary style="cursor:pointer;min-height:44px;display:flex;align-items:center"><div><h2 style="margin:0">Tools</h2><div class="small muted">Sleep apnoea check, jet-lag planner, shift work, sleep cycles, reminders, fixed wake time</div></div></summary><div class="grid" id="toolsBody" style="margin-top:12px"></div>';
+ const order=[$('#weekCard'),R.querySelector('.two'),$('#profCard'),$('#typePlanCard'),$('#qTrendCard'),$('#sriCard'),$('#insCard'),$('#accCard'),$('#growth'),$('#shiftCard'),$('#flowCard'),$('#notesCard'),$('#trendCard')].filter(Boolean);
+ order.forEach(e=>R.appendChild(e));R.appendChild(tools);[$('#apneaCard'),$('#plannerCard'),$('#shiftSet'),$('#setRow')].filter(Boolean).forEach(e=>$('#toolsBody').appendChild(e))}
 layoutRhythm();
 /* ---------- Tonight layout: urgent prompts on top, the plan next, then at most 3 prompt cards in all ---------- */
 let _lay=null;
@@ -1633,10 +1629,10 @@ function drawTonight(m){drawDial(m);
  $('#curveTag').innerHTML=m.fitR!=null&&m.fitR>.35?'<span class="tag learned" style="padding:0">tuned to you</span>':'from your sleep timing';
  $('#curveNote').textContent=(m.lastNightLogged?'Built from your logged sleep':'Last night isn\'t logged yet, so this assumes you slept on plan')+'. Shaded: groggy start, and the wind-down window when melatonin rises.';
  const k=[];if(m.grog)k.push(['Groggy until',fmtC(locH(m.grog))]);if(m.pk1)k.push(['Peak focus',fmtC(locH(m.pk1.t))]);if(m.dip)k.push(['Afternoon dip',fmtC(locH(m.dip.t))]);if(m.pk2)k.push(['Second wind',fmtC(locH(m.pk2.t))]);k.push(['Wind down from',fmtC(locH(m.tb-2*H))]);
+ $('#energySum').textContent=k.filter(x=>/Peak|dip|Wind/.test(x[0])).map(([a,b])=>`${a.replace(' from','')} ${b}`).join(' · ');
  $('#curveKeys').innerHTML=k.map(([a,b])=>`<span class="tag">${a} <b style="color:var(--ink)">${b}</b></span>`).join('');
- drawCurve(m);drawGrowth(m);
- const lc=S.checks[S.checks.length-1];$('#checkNote').textContent=lc&&Date.now()-lc.t<3*H?`Logged ${lc.e}/5 at ${fmtC(locH(lc.t))}. Thanks!`:`${S.checks.length} check-ins so far. Try a few at different times of day.`;
- const L=insights(m);$('#insTop').innerHTML=L.slice(0,3).map(i=>`<li class="${i.w?'warn':''}">${i.t}</li>`).join('')}
+ drawCurve(m);
+ const lc=S.checks[S.checks.length-1];$('#checkNote').textContent=lc&&Date.now()-lc.t<3*H?`Logged ${lc.e}/5 at ${fmtC(locH(lc.t))}. Thanks!`:`${S.checks.length} check-ins so far. Try a few at different times of day.`}
 function drawAcc(m){const row=(a,e,why)=>`<tr><td>${a}</td><td class="n">±${e} min</td><td class="small muted">${why}</td></tr>`;
  // Data completeness over the last 14 days, and the single step that would most sharpen the estimates.
  const now=Date.now(),L=m.N.filter(x=>x.wake>now-14*D),days=new Set(L.map(x=>ymd(new Date(x.wake)))).size,rated=L.filter(x=>x.q!=null).length,free=L.filter(x=>!x.alarm).length,chk=(S.checks||[]).filter(c=>c.t>now-14*D).length;
@@ -1703,8 +1699,8 @@ function drawTrend(m){const N=m.N;if(N.length<20||N[N.length-1].wake-N[0].wake<7
   return `<tr><td style="white-space:nowrap">${esc(lab)}</td><td><div class="bar" style="height:10px"><i style="width:${Math.round(clamp((d-5)/4,0.03,1)*100)}%;background:var(--sea)"></i></div><span class="small">${fmtD(d)}${qs.length?` · ${Math.round(mean(qs.map(x=>x.scq)))}%`:''}</span></td><td class="n">${fmtN(mean(a.map(x=>x.bedH)))}</td><td class="n">${fmtN(mean(a.map(x=>x.wakeH)))}</td><td class="n">${a.length}</td></tr>`}).join('')}</tbody></table>${N.some(x=>x.scq!=null)?'<p class="small muted" style="margin:8px 0 0">% = Sleep Cycle\'s own sleep-quality score, where imported. Bars run from 5 to 9 hours.</p>':''}`+(Object.keys(g).length>12?`<button class="btn" id="trendMore" style="margin-top:10px">${trendAll?'Show last 12 months':`Show all ${Object.keys(g).length} months`}</button>`:'')}
 // Draw only the tab on screen; other tabs redraw when opened.
 let curTab='tonight';const dirty=new Set();
-const TAB={tonight:m=>{drawNews();drawQuick(m);drawTz();drawRecap(m);drawDow(m);layoutTonight();drawShift(m);drawToday(m);drawRoutine(m);const w=weekly(m);$('#weekCard').innerHTML=w;$('#weekCard').classList.toggle('hide',!w);drawTonight(m)},
- rhythm:m=>{drawProfile(m);drawTypePlan(m);drawApnea(m);drawQTrend(m);drawShift(m);drawFlow(m);drawTrend(m);drawRhythm(m);drawPhone(m)},alarms:m=>drawAlarms(m),journal:m=>{drawPhone(m);drawExp(m);drawJournal(m)},log:()=>{}};
+const TAB={tonight:m=>{drawNews();drawQuick(m);drawTz();drawRecap(m);drawDow(m);layoutTonight();drawShift(m);drawToday(m);drawRoutine(m);drawTonight(m)},
+ rhythm:m=>{const w=weekly(m);$('#weekCard').innerHTML=w;$('#weekCard').classList.toggle('hide',!w);drawGrowth(m);drawProfile(m);drawTypePlan(m);drawApnea(m);drawQTrend(m);drawShift(m);drawFlow(m);drawTrend(m);drawRhythm(m);drawPhone(m)},alarms:m=>drawAlarms(m),journal:m=>{drawPhone(m);drawExp(m);drawJournal(m)},log:()=>{}};
 function drawTab(t){if(!M)return;TAB[t](M);dirty.delete(t)}
 function refresh(){M=build();syncAlarms(M);syncNative(M);['tonight','rhythm','alarms','journal'].forEach(t=>dirty.add(t));drawTab(curTab);
  $('#sampleBanner').classList.toggle('hide',!S.sample);$('#welcome').classList.toggle('hide',S.nights.length>0)}
