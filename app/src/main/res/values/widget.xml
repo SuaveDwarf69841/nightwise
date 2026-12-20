@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_desc">Tonight\'s lights-out, your next alarm and last night\'s score</string>
+    <string name="w_lights_out">LIGHTS OUT</string>
+    <string name="w_alarm">ALARM</string>
+    <string name="w_last_night">LAST NIGHT</string>
+    <string name="w_dash">–</string>
+    <string name="w_off">Off</string>
+    <string name="w_open_app">Open Nightwise</string>
+    <string name="w_tap_to_set">Tap to set</string>
+    <string name="w_no_night">Not tracked</string>
+
+    <style name="WidgetLabel">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:letterSpacing">0.08</item>
+        <item name="android:textColor">#FF93A7AA</item>
+        <item name="android:textSize">10sp</item>
+    </style>
+
+    <style name="WidgetValue">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">30dp</item>
+        <item name="android:layout_marginTop">2dp</item>
+        <item name="android:gravity">center_vertical|start</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:autoSizeTextType">uniform</item>
+        <item name="android:autoSizeMinTextSize">13sp</item>
+        <item name="android:autoSizeMaxTextSize">22sp</item>
+        <item name="android:autoSizeStepGranularity">1sp</item>
+        <item name="android:textColor">#FFF2EAD0</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="WidgetCaption">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">#FFC9D3D0</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+</resources>

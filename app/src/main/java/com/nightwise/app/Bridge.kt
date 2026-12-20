@@ -316,9 +316,17 @@ class Bridge(private val act: MainActivity) {
     @JavascriptInterface
     fun hcSync(days: Int) = act.healthSync(days)
 
+    /**
+     * Home-screen widget data: lights-out in minutes after midnight, the sleep-debt line, last night's
+     * quality score (-1 for none), when that night ended, and how long it was.
+     */
     @JavascriptInterface
-    fun setWidget(title: String, sub: String) {
-        Store.prefs(ctx).edit().putString("wTitle", title).putString("wSub", sub).apply()
+    fun setWidgetInfo(bedMin: Int, debt: String, score: Int, wokeMs: Double, slept: String) {
+        Store.prefs(ctx).edit()
+            .putInt("wBed", bedMin).putString("wDebt", debt)
+            .putInt("wScore", score).putLong("wWoke", wokeMs.toLong()).putString("wSlept", slept)
+            .remove("wTitle").remove("wSub")
+            .apply()
         NightwiseWidget.update(ctx)
     }
 
