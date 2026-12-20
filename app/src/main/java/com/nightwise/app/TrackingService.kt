@@ -151,6 +151,7 @@ class TrackingService : Service(), SensorEventListener {
             lastWatch = now
         }
         if (micOk && audioThread == null) startListening()
+        TrackTile.refresh(this)
         return START_STICKY
     }
 
@@ -362,12 +363,38 @@ class TrackingService : Service(), SensorEventListener {
         sm = null
         wl?.let { if (it.isHeld) it.release() }
         wl = null
+        TrackTile.refresh(this)
         super.onDestroy()
     }
 
     companion object {
         @Volatile var running = false
         private const val WATCH_MS = 20 * 60_000L
+
+        /** Starts a tracking session that ends with the alarm at [alarmEnd] (0 = no alarm). */
+        fun start(ctx: Context, alarmEnd: Long, windowMin: Int) {
+            Store.startSession(ctx, alarmEnd, windowMin)
+            try { ContextCompat.startForegroundService(ctx, Intent(ctx, TrackingService::class.java)) } catch (_: Exception) { Store.markStopped(ctx) }
+            TrackTile.refresh(ctx)
+        }
+
+        /** Starts tracking with the next alarm in the coming 16 hours, as the Track dialog does. */
+        fun startWithNextAlarm(ctx: Context) {
+            val next = Alarms.next(ctx)?.takeIf { it.second - System.currentTimeMillis() < 16 * 3_600_000L }
+            start(ctx, next?.second ?: 0L, next?.first?.win ?: 0)
+        }
+
+        /** Stops recording; the app finishes and saves the night when it's next opened. */
+        fun stop(ctx: Context) {
+            Store.markStopped(ctx)
+            unwatch(ctx)
+            ctx.stopService(Intent(ctx, TrackingService::class.java))
+            TrackTile.refresh(ctx)
+        }
+
+        /** True while a night is being recorded (not yet stopped). */
+        fun recording(ctx: Context): Boolean =
+            Store.isActive(ctx) && Store.prefs(ctx).getLong("stoppedAt", 0L) == 0L
 
         /**
          * Starts tracking again if a night is under way but the service isn't running. From the app in front

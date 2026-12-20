@@ -110,6 +110,17 @@
         <receiver android:name=".CheckReceiver" android:exported="false" />
         <receiver android:name=".QuickLogReceiver" android:exported="false" />
         <receiver android:name=".TrackingWatchdog" android:exported="false" />
+        <receiver android:name=".AutoTrackReceiver" android:exported="false" />
+        <service
+            android:name=".TrackTile"
+            android:exported="true"
+            android:icon="@drawable/ic_moon"
+            android:label="Sleep tracking"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

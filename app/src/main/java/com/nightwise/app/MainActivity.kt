@@ -255,6 +255,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleTab(i: Intent?) {
+        // Quick Settings tile: start tracking with tonight's settings, no questions.
+        if (i?.getBooleanExtra("track", false) == true) {
+            i.removeExtra("track")
+            pendingTab = "track"
+            deliverTab()
+            return
+        }
         val t = i?.getStringExtra("tab") ?: return
         if (t !in setOf("tonight", "log", "rhythm", "alarms", "journal")) return
         val quick = i.getBooleanExtra("quick", false)
@@ -269,7 +276,8 @@ class MainActivity : ComponentActivity() {
         if (!pageReady) return
         pendingTab = null
         web.evaluateJavascript(
-            if (t == "quick") "window.nwQuick&&window.nwQuick()" else "window.nwShow&&window.nwShow(" + JSONObject.quote(t) + ")", null
+            if (t == "track") "window.nwTrackNow&&window.nwTrackNow()"
+            else if (t == "quick") "window.nwQuick&&window.nwQuick()" else "window.nwShow&&window.nwShow(" + JSONObject.quote(t) + ")", null
         )
     }
 
