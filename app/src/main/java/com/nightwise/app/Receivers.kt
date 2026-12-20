@@ -218,13 +218,17 @@ class QuickLogReceiver : BroadcastReceiver() {
     }
 }
 
-/** Monday-morning notice that last week's summary is ready on Tonight. Only for people still logging nights. */
+/** Monday-morning notice that last week's summary is ready on Tonight. Only when there is one to show. */
 class WeeklyReceiver : BroadcastReceiver() {
     companion object { const val NOTIF_ID = 13 }
 
     override fun onReceive(context: Context, intent: Intent) {
         val p = Store.prefs(context)
-        if (p.getBoolean("weekOn", false) && Logic.recentlyLogged(p.getString("loggedDate", "") ?: "", System.currentTimeMillis(), 3)) {
+        val now = System.currentTimeMillis()
+        // Only when Tonight will actually show the summary (3+ nights last week, not dismissed yet).
+        val ready = Logic.weekReady(p.getString("weekNights", "") ?: "", now, Store.isActive(context))
+            ?: Logic.recentlyLogged(p.getString("loggedDate", "") ?: "", now, 3)
+        if (p.getBoolean("weekOn", false) && ready) {
             val open = PendingIntent.getActivity(
                 context, 90, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
             )

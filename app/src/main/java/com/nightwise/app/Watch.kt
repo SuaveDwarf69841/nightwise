@@ -63,7 +63,8 @@ object Watch {
 
 /**
  * Optional (off by default): a gentle buzz on the watch at the planned lights-out, the same time the bedtime
- * reminder and "start tracking on charge" use. Skipped if tracking has already started.
+ * reminder and "start tracking on charge" use. Skipped if tracking has already started (a night from before that
+ * is still waiting to be saved doesn't count).
  */
 object WatchNudge {
     private const val FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
@@ -85,7 +86,7 @@ object WatchNudge {
         val p = Store.prefs(ctx)
         val now = System.currentTimeMillis()
         val bed = Logic.bedAtOrBefore(now, p.getInt("remH", 22), p.getInt("remM", 30))
-        if (!p.getBoolean("watchNudge", false) || now - bed > Logic.NUDGE_LATE_MS || Store.isActive(ctx)) { done(); return }
+        if (!p.getBoolean("watchNudge", false) || now - bed > Logic.NUDGE_LATE_MS || TrackingService.recording(ctx)) { done(); return }
         Watch.nudge(ctx, DateFormat.getTimeFormat(ctx).format(Date(bed)), done)
     }
 }

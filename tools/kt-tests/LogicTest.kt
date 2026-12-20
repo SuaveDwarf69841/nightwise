@@ -152,6 +152,26 @@ fun main() {
     check("weekly notice: a week ago doesn't", !Logic.recentlyLogged("2026-12-14", nowW, 3, pt))
     check("weekly notice: nothing logged doesn't", !Logic.recentlyLogged("", nowW, 3, pt))
 
+
+    // 1.4.1 stability pass
+    // Start on charge: the plan nudging lights-out by a few minutes mustn't make tonight look new again.
+    c = Logic.autoCheckAt(at(per, 2026, 12, 4, 23, 0), 22, 15, at(per, 2026, 12, 4, 22, 0), pt)
+    check("start on charge: lights-out moved 15 min, tonight still handled", c == at(per, 2026, 12, 5, 22, 15), local(per, c))
+    c = Logic.autoCheckAt(at(per, 2026, 12, 5, 22, 20), 22, 15, at(per, 2026, 12, 4, 22, 0), pt)
+    check("start on charge: last night's handling doesn't block tonight", c == at(per, 2026, 12, 5, 22, 25), local(per, c))
+    check("same night: 15 min apart", Logic.sameNight(at(per, 2026, 12, 4, 22, 0), at(per, 2026, 12, 4, 22, 15)))
+    check("same night: a day apart isn't", !Logic.sameNight(at(per, 2026, 12, 4, 22, 0), at(per, 2026, 12, 5, 22, 0)))
+    check("same night: never handled isn't", !Logic.sameNight(0L, at(per, 2026, 12, 4, 22, 0)))
+    // Monday notice only when Tonight has a summary: week of Mon 14 Dec, checked Mon 21 Dec 06:30.
+    val mon = at(per, 2026, 12, 21, 6, 30)
+    check("week ready: 5 nights", Logic.weekReady("2026-12-14:5,2026-12-21:0", mon, false, pt) == true)
+    check("week ready: 2 nights isn't", Logic.weekReady("2026-12-14:2,2026-12-21:0", mon, false, pt) == false)
+    check("week ready: 2 nights plus Sunday's still tracking", Logic.weekReady("2026-12-14:2,2026-12-21:0", mon, true, pt) == true)
+    check("week ready: dismissed (0) isn't", Logic.weekReady("2026-12-14:0,2026-12-21:0", mon, true, pt) == false)
+    check("week ready: late on Tuesday looks at the same week", Logic.weekReady("2026-12-14:4", at(per, 2026, 12, 22, 9, 0), false, pt) == true)
+    check("week ready: counts from an older week are unknown", Logic.weekReady("2026-12-07:6,2026-12-14:1", at(per, 2026, 12, 28, 6, 30), false, pt) == null)
+    check("week ready: nothing sent yet is unknown", Logic.weekReady("", mon, false, pt) == null)
+
     println(if (failed == 0) "KOTLIN TESTS OK" else "KOTLIN TESTS FAIL ($failed)")
     if (failed > 0) System.exit(1)
 }

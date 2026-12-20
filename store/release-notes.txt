@@ -1,4 +1,6 @@
-New home screen widget, a bedtime tap on your watch and a Monday summary of your week.
-- Home screen widget shows tonight's lights-out, your alarm, sleep debt and last night's score.
-- Your watch gives two soft taps at lights-out (turn it on in Phone features; needs the Nightwise watch app).
-- Each Monday, Tonight shows your week in sleep with one tip for the week ahead, plus an optional notification.
+Stability fixes for the watch alarm, start-on-charge and the Monday summary.
+- The watch app is now found reliably by the phone, so it buzzes with every alarm.
+- The lights-out tap on your watch still comes if last night is waiting to be saved.
+- Start tracking on charge no longer starts a second time when the plan moves lights-out by a few minutes.
+- The Monday notification only comes when Tonight has a week summary to show.
+- The Quick Settings tile points you to last night's recording instead of silently doing nothing.

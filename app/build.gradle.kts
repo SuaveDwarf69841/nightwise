@@ -10,8 +10,8 @@ android {
         applicationId = "com.nightwise.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 65
-        versionName = "1.4.0"
+        versionCode = 66
+        versionName = "1.4.1"
     }
     // Release signing: the upload key comes from environment variables (set as GitHub secrets by the workflow).
     // Without them the release build is left unsigned and the debug build still works.

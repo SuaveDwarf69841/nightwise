@@ -42,7 +42,7 @@ object AutoTrack {
         if (!p.getBoolean("autoTrack", false)) return
         val now = System.currentTimeMillis()
         val bed = Logic.bedAtOrBefore(now, bedH(ctx), bedM(ctx))
-        if (now >= bed + Logic.AUTO_WINDOW_MS || p.getLong("autoNight", 0L) == bed) return
+        if (now >= bed + Logic.AUTO_WINDOW_MS || Logic.sameNight(p.getLong("autoNight", 0L), bed)) return
         when {
             // Already tracking (or a night waiting to be saved): leave it, and don't start again tonight.
             Store.isActive(ctx) -> p.edit().putLong("autoNight", bed).apply()

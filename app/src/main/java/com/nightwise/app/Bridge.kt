@@ -140,6 +140,12 @@ class Bridge(private val act: MainActivity) {
         WeeklyNudge.schedule(ctx)
     }
 
+    /** Nights logged per week, "yyyy-MM-dd:n,…" keyed by the week's Monday, so the Monday notice only comes when there's a summary. */
+    @JavascriptInterface
+    fun setWeekNights(counts: String) {
+        Store.prefs(ctx).edit().putString("weekNights", counts.take(200)).apply()
+    }
+
     @JavascriptInterface
     fun canExactAlarms(): Boolean = Alarm.canExact(ctx)
 

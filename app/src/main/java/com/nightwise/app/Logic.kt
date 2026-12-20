@@ -219,6 +219,30 @@ object Logic {
         return c.timeInMillis
     }
 
+    /**
+     * True when [handledBed] (the lights-out a night was started or skipped for) is the same night as [bed]. The plan
+     * moves lights-out by a few minutes as it adapts, so this compares nights, not exact times.
+     */
+    fun sameNight(handledBed: Long, bed: Long): Boolean = handledBed > 0L && kotlin.math.abs(handledBed - bed) < 12 * 3_600_000L
+
+    /**
+     * Whether Monday's "your week in sleep" notice has a summary to point at. [counts] is what the app last sent:
+     * "yyyy-MM-dd:n,…", nights logged in the week starting that Monday (0 once that week's summary was dismissed).
+     * The summary needs 3 nights; a night still being tracked ([pending]) is saved when the app opens, so it counts.
+     * Null when the app hasn't sent anything yet, or nothing for the week that just ended.
+     */
+    fun weekReady(counts: String, now: Long, pending: Boolean, tz: TimeZone = TimeZone.getDefault()): Boolean? {
+        if (counts.isBlank()) return null
+        val c = Calendar.getInstance(tz)
+        c.timeInMillis = now
+        c.set(Calendar.HOUR_OF_DAY, 12)
+        while (c.get(Calendar.DAY_OF_WEEK) != Calendar.MONDAY) c.add(Calendar.DAY_OF_YEAR, -1)
+        c.add(Calendar.DAY_OF_YEAR, -7)
+        val key = String.format(java.util.Locale.US, "%04d-%02d-%02d", c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH))
+        val n = counts.split(',').map { it.trim().split(':') }.firstOrNull { it.size == 2 && it[0] == key }?.get(1)?.toIntOrNull() ?: return null
+        return n >= 3 || (n == 2 && pending)
+    }
+
     /** How late the bedtime buzz may still go off (e.g. after the phone was off at lights-out). */
     const val NUDGE_LATE_MS = 20 * 60_000L
 
@@ -228,7 +252,7 @@ object Logic {
      */
     fun autoCheckAt(now: Long, h: Int, m: Int, handledBed: Long, tz: TimeZone = TimeZone.getDefault()): Long {
         val bed = bedAtOrBefore(now, h, m, tz)
-        if (now < bed + AUTO_WINDOW_MS && handledBed != bed) return minOf(now + AUTO_STEP_MS, bed + AUTO_WINDOW_MS)
+        if (now < bed + AUTO_WINDOW_MS && !sameNight(handledBed, bed)) return minOf(now + AUTO_STEP_MS, bed + AUTO_WINDOW_MS)
         val c = Calendar.getInstance(tz)
         c.timeInMillis = bed
         c.add(Calendar.DAY_OF_YEAR, 1)
