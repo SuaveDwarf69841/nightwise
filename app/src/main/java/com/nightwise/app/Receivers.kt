@@ -95,6 +95,7 @@ class BootReceiver : BroadcastReceiver() {
         Alarms.reschedule(context)
         TrackingService.ensure(context, false) // the phone restarted mid-night: carry on tracking
         AutoTrack.schedule(context)
+        WatchNudge.schedule(context)
     }
 
     companion object {

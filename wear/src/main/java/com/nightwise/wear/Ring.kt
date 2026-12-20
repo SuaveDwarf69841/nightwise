@@ -118,12 +118,13 @@ object Ringing {
     }
 }
 
-/** Messages from the phone app: start or stop ringing. */
+/** Messages from the phone app: start or stop ringing, or the bedtime buzz. */
 class RingListener : WearableListenerService() {
     override fun onMessageReceived(e: MessageEvent) {
         when (e.path) {
             Ringing.RING -> Ringing.start(this, RingInfo.parse(String(e.data)))
             Ringing.STOP -> Ringing.stop(this)
+            Nudge.NUDGE -> Nudge.show(this, String(e.data))
         }
     }
 }

@@ -39,6 +39,14 @@ class Bridge(private val act: MainActivity) {
             .apply()
         Bedtime.schedule(ctx)
         AutoTrack.schedule(ctx)
+        WatchNudge.schedule(ctx)
+    }
+
+    /** A gentle buzz on the watch at the planned lights-out. */
+    @JavascriptInterface
+    fun setWatchNudge(on: Boolean) {
+        Store.prefs(ctx).edit().putBoolean("watchNudge", on).apply()
+        WatchNudge.schedule(ctx)
     }
 
     /** Start tracking by itself when the phone goes on charge after the planned lights-out. */
