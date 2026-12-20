@@ -92,6 +92,7 @@ class BootReceiver : BroadcastReceiver() {
         if (intent.action == Intent.ACTION_TIMEZONE_CHANGED) java.util.TimeZone.setDefault(null)
         Bedtime.schedule(context)
         LightNudge.schedule(context)
+        WeeklyNudge.schedule(context)
         Alarms.reschedule(context)
         TrackingService.ensure(context, false) // the phone restarted mid-night: carry on tracking
         AutoTrack.schedule(context)
@@ -214,5 +215,30 @@ class QuickLogReceiver : BroadcastReceiver() {
             .setAutoCancel(true)
             .build()
         try { context.getSystemService(NotificationManager::class.java).notify(NOTIF_ID, n) } catch (_: SecurityException) { }
+    }
+}
+
+/** Monday-morning notice that last week's summary is ready on Tonight. Only for people still logging nights. */
+class WeeklyReceiver : BroadcastReceiver() {
+    companion object { const val NOTIF_ID = 13 }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        val p = Store.prefs(context)
+        if (p.getBoolean("weekOn", false) && Logic.recentlyLogged(p.getString("loggedDate", "") ?: "", System.currentTimeMillis(), 3)) {
+            val open = PendingIntent.getActivity(
+                context, 90, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
+            )
+            val n = NotificationCompat.Builder(context, App.CH_BED)
+                .setSmallIcon(R.drawable.ic_moon)
+                .setContentTitle("Your week in sleep")
+                .setContentText("Last week's sleep, your sleep debt and one thing to try this week.")
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .build()
+            try {
+                context.getSystemService(NotificationManager::class.java).notify(NOTIF_ID, n)
+            } catch (_: SecurityException) { }
+        }
+        WeeklyNudge.schedule(context)
     }
 }

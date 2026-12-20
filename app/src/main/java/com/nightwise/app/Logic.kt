@@ -154,6 +154,32 @@ object Logic {
         return snoreSecs.takeLast(2).all { it >= 10.0 }
     }
 
+    /** Next Monday at [h]:[m] (wall-clock time in [tz]) at least a minute after [now], for the weekly summary notice. */
+    fun nextMonday(now: Long, h: Int, m: Int, tz: TimeZone = TimeZone.getDefault()): Long {
+        val c = Calendar.getInstance(tz)
+        c.timeInMillis = now
+        c.set(Calendar.HOUR_OF_DAY, h)
+        c.set(Calendar.MINUTE, m)
+        c.set(Calendar.SECOND, 0)
+        c.set(Calendar.MILLISECOND, 0)
+        while (c.get(Calendar.DAY_OF_WEEK) != Calendar.MONDAY || c.timeInMillis <= now + 60_000L) {
+            c.add(Calendar.DAY_OF_YEAR, 1)
+            c.set(Calendar.HOUR_OF_DAY, h)
+            c.set(Calendar.MINUTE, m)
+        }
+        return c.timeInMillis
+    }
+
+    /** True when the latest logged night ([date], yyyy-MM-dd) was within [days] days of [now]. */
+    fun recentlyLogged(date: String, now: Long, days: Int, tz: TimeZone = TimeZone.getDefault()): Boolean {
+        val p = Regex("(\\d{4})-(\\d{2})-(\\d{2})").matchEntire(date.trim()) ?: return false
+        val c = Calendar.getInstance(tz)
+        c.clear()
+        c.set(p.groupValues[1].toInt(), p.groupValues[2].toInt() - 1, p.groupValues[3].toInt())
+        val age = (now - c.timeInMillis) / 86_400_000.0
+        return age >= -1 && age < days + 1
+    }
+
     /** Weekday (0 = Sunday) of the evening a bedtime belongs to; a 00:30 bedtime belongs to the evening before. */
     fun eveningDow(t: Long, tz: TimeZone = TimeZone.getDefault()): Int {
         val c = Calendar.getInstance(tz)

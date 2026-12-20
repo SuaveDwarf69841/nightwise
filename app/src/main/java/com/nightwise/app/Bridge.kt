@@ -129,6 +129,17 @@ class Bridge(private val act: MainActivity) {
         LightNudge.schedule(ctx)
     }
 
+    /** Monday summary notification on or off, and its time. */
+    @JavascriptInterface
+    fun setWeeklyNote(on: Boolean, hour: Int, minute: Int) {
+        Store.prefs(ctx).edit()
+            .putBoolean("weekOn", on)
+            .putInt("weekH", hour.coerceIn(0, 23))
+            .putInt("weekM", minute.coerceIn(0, 59))
+            .apply()
+        WeeklyNudge.schedule(ctx)
+    }
+
     @JavascriptInterface
     fun canExactAlarms(): Boolean = Alarm.canExact(ctx)
 
