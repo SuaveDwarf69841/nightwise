@@ -1,6 +1,2 @@
-Stability fixes for the watch alarm, start-on-charge and the Monday summary.
-- The watch app is now found reliably by the phone, so it buzzes with every alarm.
-- The lights-out tap on your watch still comes if last night is waiting to be saved.
-- Start tracking on charge no longer starts a second time when the plan moves lights-out by a few minutes.
-- The Monday notification only comes when Tonight has a week summary to show.
-- The Quick Settings tile points you to last night's recording instead of silently doing nothing.
+Clearer Turn off and Snooze buttons on the watch alarm.
+- On Galaxy Watch, the alarm's Turn off and Snooze buttons were plain white boxes. They're now rounded buttons in Nightwise's colours with readable text.

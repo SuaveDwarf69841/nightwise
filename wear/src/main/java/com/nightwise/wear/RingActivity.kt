@@ -89,7 +89,7 @@ class RingActivity : ComponentActivity() {
         if (info.canOff) {
             val off = Button(this)
             off.text = "Hold to turn off"
-            off.isAllCaps = false
+            pill(off, filled = true)
             off.setOnClickListener { sub.text = "Press and hold to turn off" }
             off.setOnLongClickListener { Ringing.act(this, Ringing.OFF); true }
             root.addView(off, wide)
@@ -104,7 +104,7 @@ class RingActivity : ComponentActivity() {
         if (info.snoozeMin > 0) {
             val snz = Button(this)
             snz.text = "Snooze ${info.snoozeMin} min"
-            snz.isAllCaps = false
+            pill(snz, filled = false)
             snz.setOnClickListener { Ringing.act(this, Ringing.SNOOZE) }
             val lp = LinearLayout.LayoutParams(wide)
             lp.topMargin = (6 * dp).toInt()
@@ -115,6 +115,32 @@ class RingActivity : ComponentActivity() {
         started = SystemClock.elapsedRealtime()
         handler.removeCallbacksAndMessages(null)
         handler.post(buzz)
+    }
+
+    /**
+     * Draws a button as a rounded pill in Nightwise's colours. Without this, One UI Watch shows plain
+     * Buttons as white boxes with unreadable text.
+     */
+    private fun pill(b: Button, filled: Boolean) {
+        val dp = resources.displayMetrics.density
+        val cream = Color.parseColor("#F2EAD0")
+        val shape = android.graphics.drawable.GradientDrawable()
+        shape.cornerRadius = 22 * dp
+        if (filled) shape.setColor(cream)
+        else {
+            shape.setColor(Color.parseColor("#1F2C31"))
+            shape.setStroke((1 * dp).toInt().coerceAtLeast(1), Color.parseColor("#66F2EAD0"))
+        }
+        val pressed = android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(Color.parseColor("#550B1418")), shape, null
+        )
+        b.background = pressed
+        b.backgroundTintList = null
+        b.stateListAnimator = null
+        b.isAllCaps = false
+        b.textSize = 15f
+        b.setTextColor(if (filled) Color.parseColor("#0B1418") else cream)
+        b.setPadding((12 * dp).toInt(), 0, (12 * dp).toInt(), 0)
     }
 
     /** A soft double tap every 2.5 s that grows longer and stronger over a minute (straight to full if not gentle). */
