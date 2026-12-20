@@ -109,6 +109,7 @@
         <receiver android:name=".UpcomingReceiver" android:exported="false" />
         <receiver android:name=".CheckReceiver" android:exported="false" />
         <receiver android:name=".QuickLogReceiver" android:exported="false" />
+        <receiver android:name=".TrackingWatchdog" android:exported="false" />
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

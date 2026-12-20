@@ -171,4 +171,10 @@ object Logic {
         for (v in pcm) b.putShort(v)
         return b.array()
     }
+
+    /** True for pure digital silence: Android feeds zeros when it withholds the microphone (privacy switch, another app). */
+    fun silenced(buf: ShortArray): Boolean {
+        for (v in buf) if (v.toInt() != 0) return false
+        return true
+    }
 }

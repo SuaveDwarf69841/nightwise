@@ -402,32 +402,41 @@ const natState=()=>{try{return JSON.parse(window.Android.trackingState())}catch(
 // Each stream is scored against its own quiet level. Sound is judged against the last half hour, so a fan or air
 // conditioner that runs for a while becomes the background instead of looking like a restless sleeper. With the phone
 // on the mattress, movement leads and sound only adds weight where it agrees; on the bedside table, sound leads.
-function analyzeMotion(sess){const s=(sess.samples||[]).filter(x=>Array.isArray(x)&&isFinite(x[0])&&isFinite(x[1]));if(s.length<20)return null;
+function analyzeMotion(sess){const s0=(sess.samples||[]).filter(x=>Array.isArray(x)&&isFinite(x[0])&&isFinite(x[1]));if(s0.length<20)return null;
  const qs=arr=>{const o=[...arr].sort((x,y)=>x-y);return p=>o[Math.min(o.length-1,Math.floor(p*o.length))]},med=a=>{const o=[...a].sort((x,y)=>x-y);return o.length?o[o.length>>1]:0};
- const a=s.map(x=>x[1]),q=qs(a),heard=s.filter(x=>x.length>=4).length>=s.length*.8;
+ // Minutes with no tracking at all (Android stopped the tracker, the phone restarted) are filled in as unknown so the
+ // night keeps its real timeline; stretches of 10 minutes or more are kept to show on the night.
+ const s=[],lost=[],fill=(from,to)=>{const k=Math.min(900,Math.round((to-from)/6e4)-1);for(let j=1;j<=k;j++)s.push([from+j*6e4,null]);if(to-from>=10*6e4)lost.push([from,to,0])};
+ if(isFinite(sess.start)&&s0[0][0]-sess.start>=10*6e4)fill(sess.start,s0[0][0]);
+ s0.forEach((x,i)=>{if(i&&x[0]-s0[i-1][0]>3*6e4)fill(s0[i-1][0],x[0]);s.push(x)});
+ if(isFinite(sess.end)&&sess.end-s0[s0.length-1][0]>=10*6e4)fill(s0[s0.length-1][0],sess.end);
+ const real=s.filter(x=>x[1]!=null),a=real.map(x=>x[1]),q=qs(a),heard=real.filter(x=>x.length>=4).length>=real.length*.5;
+ // Listening lost mid-night (the microphone was refused or went silent): those minutes are movement only.
+ if(heard||sess.listened)(sess.sound||[]).forEach(e=>{if(Array.isArray(e)&&e[1]==='micoff'&&isFinite(e[0])&&+e[2]>=10*6e4)lost.push([+e[0],+e[0]+ +e[2],1])});lost.sort((x,y)=>x[0]-y[0]);
  // While Nightwise's own sleep sounds played, listening was paused: those minutes are unknown, not silent.
  const gaps=(sess.sound||[]).filter(e=>Array.isArray(e)&&e[1]==='sounds'&&isFinite(e[0])&&+e[2]>0).map(e=>[+e[0],+e[0]+ +e[2]]),inGap=t=>gaps.some(g=>t>=g[0]&&t<g[1]+6e4);
  // A phone on the bedside table feels nothing but sensor noise; without real spikes that stream is left out.
  const felt=!heard||q(.95)>=Math.max(q(.5)*2,.05);
- const mA=felt?a.map(v=>clamp((v-q(.5))/Math.max((q(.9)-q(.5))*2.5,q(.5)*1.5,.04),0,1)):a.map(()=>0);
- let sS=null;if(heard){const h=s.map((x,i)=>inGap(x[0])?null:(+x[2]||0));
+ const mA=s.map(x=>x[1]==null?null:felt?clamp((x[1]-q(.5))/Math.max((q(.9)-q(.5))*2.5,q(.5)*1.5,.04),0,1):0);
+ let sS=null;if(heard){const h=s.map(x=>x[1]==null||x.length<4||inGap(x[0])?null:(+x[2]||0));
   const q25=qs(h.filter(x=>x!=null))(.25);
-  sS=h.map((v,i)=>{if(v==null)return 0;const base=Math.min(med(h.slice(Math.max(0,i-30),i+1).filter(x=>x!=null)),q25);
+  sS=h.map((v,i)=>{if(v==null)return null;const base=Math.min(med(h.slice(Math.max(0,i-30),i+1).filter(x=>x!=null)),q25);
    // a level that holds for 10 minutes (before or after this one) is the room switching on, not a sleeper
    // …and a steady one (a person turning over, talking or getting up is bursty)
    const held=k=>{const u=k.filter(x=>x!=null&&x>base+1);if(u.length<9)return false;const mu=mean(u),sd=Math.sqrt(mean(u.map(x=>(x-mu)**2)));return sd/mu<.15};if(held(h.slice(Math.max(0,i-9),i+1))||held(h.slice(i,i+10)))return 0;
    return clamp((v-base-.5)/2,0,1)})}
- const act=mA.map((m,i)=>{const so=sS?sS[i]:0;return clamp(felt?(sS?.75*m+.25*so+.5*Math.min(m,so):m):so,0,1)});
+ // unknown: not tracked, or heard-only (phone on the bedside table) while listening was off
+ const unk=s.map((x,i)=>x[1]==null||(!felt&&(!sS||sS[i]==null)));
+ const act=s.map((x,i)=>{if(unk[i])return 0;const m=mA[i],so=sS?sS[i]:null;return clamp(felt?(so!=null?.75*m+.25*so+.5*Math.min(m,so):m):so,0,1)});
  // a minute counts as restless when it and its neighbours are busy on average (stirring comes in bursts)
  const hi=act.map((v,i)=>mean(act.slice(Math.max(0,i-1),i+2))>.35);
  let on=-1;for(let i=0;i+15<=hi.length;i++){let c=0;for(let j=i;j<i+15;j++)c+=hi[j]?1:0;if(c<=2){on=i;break}}if(on<0)on=0;
  const runs=[];let st=-1;for(let i=on;i<=hi.length;i++){if(i<hi.length&&hi[i]){if(st<0)st=i}else if(st>=0){runs.push([st,i-1]);st=-1}}
  const ups=runs.filter(r=>r[1]-r[0]+1>=4&&r[1]<hi.length-2).length;
- const after=hi.slice(on),restless=after.length?Math.round(after.filter(Boolean).length/after.length*100):0;
- const bins=[];for(let i=0;i<act.length;i+=5)bins.push(mean(act.slice(i,i+5)));
- const gapB=heard&&!felt&&gaps.length?bins.map((_,i)=>inGap(s[Math.min(s.length-1,i*5)][0])?1:0):null;
+ const after=hi.slice(on).filter((_,j)=>!unk[on+j]),restless=after.length?Math.round(after.filter(Boolean).length/after.length*100):0;
+ const bins=[],gapB=[];for(let i=0;i<act.length;i+=5){const c=act.slice(i,i+5).filter((_,j)=>!unk[i+j]);bins.push(c.length?mean(c):0);gapB.push(c.length<=2?1:0)}
  const bg=(sess.sound||[]).filter(e=>Array.isArray(e)&&e[1]==='steady'&&isFinite(e[0])).map(e=>+e[0]).slice(0,20);
- const out={bed:sess.start,wake:sess.end,lat:Math.max(0,Math.round((s[on][0]-sess.start)/6e4)),ups,restless,alarm:!!sess.alarmEnd,mv:{t0:s[0][0],step:5,v:bins.map(v=>Math.round(v*100)),abs:1,...(felt?{felt:1}:{}),...(heard?{heard:1}:{}),...(gapB&&gapB.some(Boolean)?{gap:gapB}:{}),...(bg.length?{bg}:{})}};
+ const out={bed:sess.start,wake:sess.end,lat:Math.max(0,Math.round((s[on][0]-sess.start)/6e4)),ups,restless,alarm:!!sess.alarmEnd,mv:{t0:s[0][0],step:5,v:bins.map(v=>Math.round(v*100)),abs:1,...(felt?{felt:1}:{}),...(heard?{heard:1}:{}),...(gapB.some(Boolean)?{gap:gapB}:{}),...(bg.length?{bg}:{}),...(lost.length?{lost:lost.slice(0,12)}:{})}};
  if(heard||sess.listened)out.snd=soundSummary(sess,s);return out}
 // Snoring minutes and a 5-minute snoring band, plus talking, coughs and loud noises with their clips (kept on the phone).
 function soundSummary(sess,s){const sn=[];for(let i=0;i<s.length;i+=5){const c=s.slice(i,i+5);sn.push(Math.round(clamp(c.reduce((t,x)=>t+(+x[3]||0),0)/(c.length*60),0,1)*100))}
@@ -459,7 +468,14 @@ function graphSVG(mv,W,Hh){if(!mv||!mv.v||!mv.v.length)return '';const n=mv.v.le
  return `<svg width="100%" viewBox="0 0 ${W} ${Hh-18}" preserveAspectRatio="none" style="display:block;height:${Hh-18}px" role="img" aria-label="Movement through the night">${g}</svg><div class="row small muted" style="justify-content:space-between"><span>${esc(fmtC(locH(t0)))}</span><span>${esc(fmtC(locH(t1)))}</span></div>`}
 function showGraph(n){const el=$('#fGraph');const sc=(n&&(n.src==='sleepcycle'||n.src==='hc')?scLine(n):'')+qualHTML(n);if(!n||(!n.mv&&!n.ws&&!sc)){el.classList.add('hide');el.innerHTML='';return}el.classList.remove('hide');
  if(!n.mv&&!n.ws){el.innerHTML=sc;return}
- const cv=nightCurve(n);el.innerHTML=sc+`<h3>Your night</h3>${stagesHTML(n)}${curveSVG(n)}<p class="small muted" style="margin:6px 0 0">${cv&&cv.src==='watch'?'Stages from your watch':'Depth from '+(cv&&cv.src==='both'?'movement, cross-checked with sound':cv&&cv.src==='sound'?'sound (phone on the bedside table)':'movement')}${n.snd?' · purple: snoring · dots: talk, coughs, noises':''}${n.mv&&n.mv.bg?' · ≋ background noise ignored from here':''}</p>`+soundHTML(n)}
+ const cv=nightCurve(n);el.innerHTML=sc+`<h3>Your night</h3>${stagesHTML(n)}${curveSVG(n)}<p class="small muted" style="margin:6px 0 0">${cv&&cv.src==='watch'?'Stages from your watch':'Depth from '+(cv&&cv.src==='both'?'movement, cross-checked with sound':cv&&cv.src==='sound'?'sound (phone on the bedside table)':'movement')}${n.snd?' · purple: snoring · dots: talk, coughs, noises':''}${n.mv&&n.mv.bg?' · ≋ background noise ignored from here':''}</p>`+lostHTML(n)+soundHTML(n)}
+// Parts of the night that weren't tracked (or heard), in one plain line, with a fix if battery saving is the likely cause.
+function lostHTML(n){const l=!n.ws&&n.mv&&n.mv.lost;if(!l||!l.length)return '';const t=x=>esc(fmtC(locH(x))),sp=x=>`${t(x[0])}–${t(x[1])}`;
+ const off=l.filter(x=>!x[2]),mic=l.filter(x=>x[2]),parts=[];
+ if(off.length)parts.push(`Not tracked ${off.map(sp).join(', ')}${n.mv.gap?' (grey)':''}`);
+ if(mic.length)parts.push(`listening stopped ${mic.map(sp).join(', ')}, so ${n.mv.felt?'that part is from movement only':'that part is grey'}`);
+ let fix='';if(off.length&&NAT&&window.Android.reliability){try{if(JSON.parse(window.Android.reliability()).battery===false)fix=' Your phone may be closing Nightwise overnight. <button class="btn" data-fix="battery">Fix</button>'}catch(e){}}
+ const txt=parts.join('; ');return `<p class="small" style="margin:6px 0 0;color:var(--dawn)">${txt.charAt(0).toUpperCase()+txt.slice(1)}.${fix}</p>`}
 function qualHTML(n){if(!n||!n.id||!M)return '';const q=qualities(M).get(n.id);if(!q)return '';const p=q.parts,bar=(l,v)=>`<div class="row" style="gap:8px;align-items:center;flex-wrap:nowrap;margin:3px 0"><span class="small" style="width:86px">${l}</span><span style="flex:1;height:6px;border-radius:3px;background:#243b45;position:relative"><span style="position:absolute;left:0;top:0;bottom:0;width:${v}%;border-radius:3px;background:${qCol(v)}"></span></span><span class="small" style="width:30px;text-align:right">${v}</span></div>`;
  return `<h3 style="margin:0 0 6px">Sleep quality <span style="color:${qCol(q.s)}">${q.s}%</span></h3>${bar('Duration',p.dur)}${bar('Continuity',p.cont)}${bar('Timing',p.tim)}${bar('Regularity',p.reg)}<p class="small muted" style="margin:4px 0 12px">Duration counts most (40%), then continuity (25%), timing against your body clock (20%) and regularity (15%).</p>`}
 // Share of the night in each colour band of the movement graph: still (likely deep), some movement (light), restless or awake.
@@ -1756,7 +1772,7 @@ $('#form').onsubmit=e=>{e.preventDefault();const [Y,Mo,Dd]=$('#fDate').value.spl
 $('#fDel').onclick=()=>ask('Delete this night?','It will be removed from your history and the model.',()=>{forget([editId]);S.nights=S.nights.filter(x=>x.id!==editId);save();formFill(null);show('journal')});
 $('#fReset').onclick=()=>formFill(null);
 $('#sndDelAll').onclick=()=>ask('Delete all recordings?','Every saved clip is removed from this phone. Snoring minutes and counts stay.',()=>{try{window.Android.deleteAllClips()}catch(e){}S.nights.forEach(x=>{if(x.snd&&x.snd.clips&&x.snd.clips.length){x.snd={...x.snd,clips:[]};x.mt=Date.now()}});save();toast('Recordings deleted')});
-$('#fGraph').addEventListener('click',e=>{const b=e.target.closest('[data-clipdel]');if(!b||!fSnd)return;const f=b.dataset.clipdel;
+$('#fGraph').addEventListener('click',e=>{const fx=e.target.closest('[data-fix]');if(fx){try{window.Android.openSetting(fx.dataset.fix)}catch(x){}return}const b=e.target.closest('[data-clipdel]');if(!b||!fSnd)return;const f=b.dataset.clipdel;
  ask('Delete this recording?','It is removed from this phone. The night’s sound summary stays.',()=>{try{window.Android.deleteClip(fSnd.dir,f)}catch(x){}fSnd={...fSnd,clips:fSnd.clips.filter(c=>c.f!==f)};
   const n=editId&&S.nights.find(x=>x.id===editId);if(n&&n.snd){n.snd=fSnd;n.mt=Date.now();save()}showGraph({mv:fMv,restless:fRest,snd:fSnd})})});
 
@@ -1768,7 +1784,7 @@ $('#quick').onclick=e=>{const id=e.target.id;
  if(id==='qSleep'){smHidden=false;openSleepMode();return}
  if(id==='qStop'){let sess=null;try{sess=JSON.parse(window.Android.stopTracking())}catch(err){}const a=sess&&sess.start?analyzeMotion(sess):null;formFill(null);
   if(sess&&sess.start){$('#fDate').value=ymd(new Date(sess.end));$('#fBed').value=hm(sess.start);$('#fWake').value=hm(sess.end);$('#fAlarm').checked=!!sess.alarmEnd}
-  if(a){fMv=a.mv;fRest=a.restless;fSnd=a.snd||null;const opts=[5,15,30,45,60,90];$('#fLat').value=String(opts.reduce((b,o)=>Math.abs(o-a.lat)<Math.abs(b-a.lat)?o:b,15));$('#fUps').value=a.ups;showGraph({mv:a.mv,restless:a.restless,snd:a.snd,bed:a.bed,wake:a.wake,lat:a.lat});toast('Tracked night loaded. Add how you feel and save.')}
+  if(a){fMv=a.mv;fRest=a.restless;fSnd=a.snd||null;const opts=[5,15,30,45,60,90];$('#fLat').value=String(opts.reduce((b,o)=>Math.abs(o-a.lat)<Math.abs(b-a.lat)?o:b,15));$('#fUps').value=a.ups;showGraph({mv:a.mv,restless:a.restless,snd:a.snd,bed:a.bed,wake:a.wake,lat:a.lat});toast(a.mv.lost?'Tracked night loaded, with a gap. Add how you feel and save.':'Tracked night loaded. Add how you feel and save.')}
   else if(sess&&sess.start)toast('Too little motion data to map this night; times are filled in.');
   refresh();show('log');return}if(id==='qBed'){S.active=Date.now();save();toast('Sleep well. Tap “I\'m awake” in the morning.')}else if(id==='qCancel'){S.active=null;save()}else if(id==='qWake'||id==='qLog'){formFill(null);show('log')}};
 scale($('#checkScale'),()=>0,v=>{if(!v)return;S.checks.push({t:Date.now(),e:v});if(S.checks.length>3000)S.checks=S.checks.slice(-3000);save();toast('Energy check-in saved')});
@@ -1776,7 +1792,7 @@ $('#acto').onclick=e=>{const b=e.target.closest('.ar');if(!b)return;const n=S.ni
 $('#saveWake').onclick=()=>{S.settings.fixedWake=$('#fixedWake').value||'';S.settings.fixedDays=$('#fixedDays').value;save();toast(S.settings.fixedWake?'Plan now builds back from your wake time':'Cleared')};
 $('#clearWake').onclick=()=>{S.settings.fixedWake='';save()};$('#fixedDays').onchange=()=>{if(S.settings.fixedWake){S.settings.fixedDays=$('#fixedDays').value;save()}};
 $('#exportBtn').onclick=saveExport;
-function restoreBackup(j){try{if(!j||!Array.isArray(j.nights))throw 0;const ok=j.nights.filter(n=>n&&isFinite(n.bed)&&isFinite(n.wake)&&n.wake>n.bed).map(n=>({id:String(n.id||('n'+n.wake)),bed:+n.bed,wake:+n.wake,lat:+n.lat||0,ups:+n.ups||0,alarm:!!n.alarm,mood:n.mood?clamp(+n.mood,1,5):null,energy:n.energy?clamp(+n.energy,1,5):null,tags:Array.isArray(n.tags)?n.tags.map(String).slice(0,20):[],note:String(n.note||'').slice(0,400),...(isFinite(n.tzo)&&Math.abs(n.tzo)<=900?{tzo:+n.tzo}:{}),...(n.src==='sleepcycle'||n.src==='hc'?{src:n.src}:{}),...(n.origin?{origin:String(n.origin).slice(0,40)}:{}),...Object.fromEntries(['scq','reg','hr','steps','mph','snore','asleep','temp','deep','rem','light','awake'].filter(k=>isFinite(n[k])&&n[k]!==null).map(k=>[k,Math.round(+n[k])])),...(n.city?{city:String(n.city).slice(0,40)}:{}),...(n.mv&&Array.isArray(n.mv.v)?{mv:{t0:+n.mv.t0||0,step:+n.mv.step||5,v:n.mv.v.slice(0,400).map(v=>clamp(+v||0,0,100)),...(n.mv.heard?{heard:1}:{}),...(n.mv.abs?{abs:1}:{}),...(n.mv.felt?{felt:1}:{}),...(Array.isArray(n.mv.bg)?{bg:n.mv.bg.slice(0,20).map(v=>+v||0)}:{}),...(Array.isArray(n.mv.gap)?{gap:n.mv.gap.slice(0,400).map(v=>v?1:0)}:{})},restless:n.restless!=null?clamp(+n.restless||0,0,100):null}:{}),...(Array.isArray(n.ws)?{ws:n.ws.filter(w=>Array.isArray(w)&&w.length===3).slice(0,600).map(w=>[+w[0]||0,+w[1]||0,Math.round(+w[2]||0)]),wsFrom:String(n.wsFrom||'').slice(0,40)}:{}),...(n.snd&&typeof n.snd==='object'?{snd:cleanSnd(n.snd)}:{})}));if(!ok.length)throw 0;
+function restoreBackup(j){try{if(!j||!Array.isArray(j.nights))throw 0;const ok=j.nights.filter(n=>n&&isFinite(n.bed)&&isFinite(n.wake)&&n.wake>n.bed).map(n=>({id:String(n.id||('n'+n.wake)),bed:+n.bed,wake:+n.wake,lat:+n.lat||0,ups:+n.ups||0,alarm:!!n.alarm,mood:n.mood?clamp(+n.mood,1,5):null,energy:n.energy?clamp(+n.energy,1,5):null,tags:Array.isArray(n.tags)?n.tags.map(String).slice(0,20):[],note:String(n.note||'').slice(0,400),...(isFinite(n.tzo)&&Math.abs(n.tzo)<=900?{tzo:+n.tzo}:{}),...(n.src==='sleepcycle'||n.src==='hc'?{src:n.src}:{}),...(n.origin?{origin:String(n.origin).slice(0,40)}:{}),...Object.fromEntries(['scq','reg','hr','steps','mph','snore','asleep','temp','deep','rem','light','awake'].filter(k=>isFinite(n[k])&&n[k]!==null).map(k=>[k,Math.round(+n[k])])),...(n.city?{city:String(n.city).slice(0,40)}:{}),...(n.mv&&Array.isArray(n.mv.v)?{mv:{t0:+n.mv.t0||0,step:+n.mv.step||5,v:n.mv.v.slice(0,400).map(v=>clamp(+v||0,0,100)),...(n.mv.heard?{heard:1}:{}),...(n.mv.abs?{abs:1}:{}),...(n.mv.felt?{felt:1}:{}),...(Array.isArray(n.mv.bg)?{bg:n.mv.bg.slice(0,20).map(v=>+v||0)}:{}),...(Array.isArray(n.mv.gap)?{gap:n.mv.gap.slice(0,400).map(v=>v?1:0)}:{}),...(Array.isArray(n.mv.lost)?{lost:n.mv.lost.filter(Array.isArray).slice(0,12).map(l=>[+l[0]||0,+l[1]||0,l[2]?1:0])}:{})},restless:n.restless!=null?clamp(+n.restless||0,0,100):null}:{}),...(Array.isArray(n.ws)?{ws:n.ws.filter(w=>Array.isArray(w)&&w.length===3).slice(0,600).map(w=>[+w[0]||0,+w[1]||0,Math.round(+w[2]||0)]),wsFrom:String(n.wsFrom||'').slice(0,40)}:{}),...(n.snd&&typeof n.snd==='object'?{snd:cleanSnd(n.snd)}:{})}));if(!ok.length)throw 0;
   ask('Replace your data with this backup?',`${ok.length} nights will replace what's here now.`,()=>{S.nights=ok;S.checks=(Array.isArray(j.checks)?j.checks:[]).filter(c=>c&&isFinite(c.t)&&c.e>=1&&c.e<=5).map(c=>({t:+c.t,e:+c.e}));S.settings=cleanSettings(j.settings);if(j.routine&&typeof j.routine==='object'){S.routine={};Object.entries(j.routine).slice(-400).forEach(([k,v])=>{if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&Array.isArray(v))S.routine[k]=v.filter(Number.isInteger).slice(0,10)})}if(Array.isArray(j.alarms))S.alarms=j.alarms.slice(0,30).filter(a=>a&&Number.isInteger(a.h)&&Number.isInteger(a.m)).map(a=>({id:String(a.id||'a'+Math.random().toString(36).slice(2)),h:clamp(a.h,0,23),m:clamp(a.m,0,59),days:(Array.isArray(a.days)?a.days:[]).filter(d=>Number.isInteger(d)&&d>=0&&d<7),label:String(a.label||'').slice(0,40),on:!!a.on,win:[0,15,30,45].includes(a.win)?a.win:0,snooze:[0,5,9,15,-1].includes(a.snooze)?a.snooze:9,snzMax:[0,1,2,3].includes(a.snzMax)?a.snzMax:0,chal:['none','math','math3'].includes(a.chal)?a.chal:'none',sound:a.sound==='loud'?'loud':'gentle',vib:a.vib!==false,follow:!!a.follow,check:!!a.check,soundUri:typeof a.soundUri==='string'&&/^content:\/\//.test(a.soundUri)?a.soundUri.slice(0,500):'',soundName:String(a.soundName||'').slice(0,60)}));
   if(j.seed&&typeof j.seed==='object'){const z={};['workWake','msfsc','sdf','need'].forEach(k=>{if(isFinite(j.seed[k]))z[k]=+j.seed[k]});S.seed=z}
   if(j.naps&&typeof j.naps==='object'){S.naps={};Object.entries(j.naps).slice(-400).forEach(([k,v])=>{if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&isFinite(v))S.naps[k]=clamp(Math.round(+v),0,600)})}

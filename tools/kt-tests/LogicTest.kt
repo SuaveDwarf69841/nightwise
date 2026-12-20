@@ -100,6 +100,9 @@ fun main() {
     jf.delete(); check("a missing journal falls back to .bak", Logic.readJournal(jf) == big)
     check("no temp file left behind", !java.io.File(dir, "journal.json.tmp").exists())
     dir.deleteRecursively()
+    // Microphone withheld
+    check("all-zero frame is a silenced mic", Logic.silenced(ShortArray(400)))
+    check("a quiet but real frame is not", !Logic.silenced(ShortArray(400) { if (it == 399) 1 else 0 }))
 
     println(if (failed == 0) "KOTLIN TESTS OK" else "KOTLIN TESTS FAIL ($failed)")
     if (failed > 0) System.exit(1)
