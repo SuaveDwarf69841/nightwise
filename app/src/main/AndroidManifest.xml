@@ -110,6 +110,7 @@
         <receiver android:name=".AlarmReceiver" android:exported="false" />
         <receiver android:name=".BedtimeReceiver" android:exported="false" />
         <receiver android:name=".LightReceiver" android:exported="false" />
+        <receiver android:name=".WeeklyReceiver" android:exported="false" />
         <receiver android:name=".UpcomingReceiver" android:exported="false" />
         <receiver android:name=".CheckReceiver" android:exported="false" />
         <receiver android:name=".QuickLogReceiver" android:exported="false" />

@@ -126,3 +126,18 @@ object LightNudge {
         am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, c.timeInMillis, pi)
     }
 }
+
+/** Weekly summary notice: Mondays, an hour after a typical weekday wake time. */
+object WeeklyNudge {
+    private const val FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+
+    fun schedule(ctx: Context) {
+        val p = Store.prefs(ctx)
+        val am = ctx.getSystemService(AlarmManager::class.java)
+        val pi = PendingIntent.getBroadcast(ctx, 91, Intent(ctx, WeeklyReceiver::class.java), FLAGS)
+        am.cancel(pi)
+        if (!p.getBoolean("weekOn", false)) return
+        val t = Logic.nextMonday(System.currentTimeMillis(), p.getInt("weekH", 7), p.getInt("weekM", 0))
+        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, pi)
+    }
+}

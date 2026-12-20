@@ -129,6 +129,20 @@ fun main() {
     check("heart rate bins: averages, gaps are 0, junk and outside samples ignored", hb.toList() == listOf(52, 0, 61), hb.toList().toString())
     check("heart rate bins: a partial last bin counts, empty night gives none", Logic.binMeans(emptyList(), h0, h0 + m5 + 1).size == 2 && Logic.binMeans(emptyList(), h0, h0).isEmpty())
 
+    // Weekly summary notice: next Monday at 06:30, and only for people still logging
+    var wm = Logic.nextMonday(at(per, 2026, 12, 20, 12, 0), 6, 30, pt)
+    check("weekly notice: Sunday points at Monday morning", local(per, wm) == "2026-12-21 06:30", local(per, wm))
+    wm = Logic.nextMonday(at(per, 2026, 12, 21, 6, 0), 6, 30, pt)
+    check("weekly notice: early Monday is still today", local(per, wm) == "2026-12-21 06:30", local(per, wm))
+    wm = Logic.nextMonday(at(per, 2026, 12, 21, 6, 30), 6, 30, pt)
+    check("weekly notice: once it fires, next week", local(per, wm) == "2026-12-28 06:30", local(per, wm))
+    wm = Logic.nextMonday(at(syd, 2026, 10, 1, 12, 0), 7, 0, TimeZone.getTimeZone(syd))
+    check("weekly notice: keeps its time across a DST change", local(syd, wm) == "2026-10-05 07:00", local(syd, wm))
+    val nowW = at(per, 2026, 12, 21, 6, 30)
+    check("weekly notice: logged yesterday counts", Logic.recentlyLogged("2026-12-20", nowW, 3, pt))
+    check("weekly notice: a week ago doesn't", !Logic.recentlyLogged("2026-12-14", nowW, 3, pt))
+    check("weekly notice: nothing logged doesn't", !Logic.recentlyLogged("", nowW, 3, pt))
+
     println(if (failed == 0) "KOTLIN TESTS OK" else "KOTLIN TESTS FAIL ($failed)")
     if (failed > 0) System.exit(1)
 }
