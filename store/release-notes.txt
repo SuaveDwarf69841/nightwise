@@ -1,6 +1,3 @@
-Gentler alarms and a sleep sounds volume that works while playing.
-- Gentle alarms start at a whisper and swell evenly to full volume over 3 minutes; vibration joins after 1½ minutes.
-- The sleep sounds volume slider changes the sound while it plays, is finer at the quiet end, and remembers where you left it.
-- Copies installed from GitHub now say when a new version is ready, with a Download button.
-- The sleep screen while tracking: a dim clock, your alarm, a live waveform of the sounds it hears, and slide up to wake.
-- Plain alarms turn off with a slide up, so a sleepy tap can't stop them.
+Bring back your nights after a reinstall, from Health Connect.
+- Importing from Health Connect now also restores the nights Nightwise saved there itself, with their sleep stages.
+- When your watch recorded the same night, the watch's version is kept.
