@@ -109,12 +109,17 @@ public class SeedlingProvider extends ContentProvider {
                 if (arg.equals(actions.optJSONObject(i).optString("name"))) offered = true;
             if (!offered) { out.putString("message", "This app doesn't offer \"" + arg + "\"."); return out; }
             JSONArray q = new JSONArray(Box.get(getContext(), "actions", "[]"));
+            if (q.length() >= 20) { out.putString("message", "Open the app first: 20 requests are already waiting."); return out; }
             JSONObject o = new JSONObject();
-            o.put("id", System.currentTimeMillis());
+            // The number is also when you approved it, and Leaf looks for it later to know it was done.
+            long id = System.currentTimeMillis();
+            if (q.length() > 0) id = Math.max(id, q.getJSONObject(q.length() - 1).optLong("id") + 1);
+            o.put("id", id);
             o.put("action", arg);
             o.put("details", new JSONObject(extras != null && extras.getString("json") != null ? extras.getString("json") : "{}"));
             q.put(o);
             Box.put(getContext(), "actions", q.toString());
+            out.putLong("id", id);
             out.putString("message", "Queued. It happens the next time you open the app.");
         } catch (Exception e) {
             out.putString("message", "Couldn't queue that: " + e.getMessage());

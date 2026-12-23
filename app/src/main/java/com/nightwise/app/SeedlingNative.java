@@ -31,6 +31,12 @@ public class SeedlingNative {
         return SeedlingProvider.Box.take(ctx, "actions", "[]");
     }
 
+    /** What became of the last few actions, so Leaf can tell you they went in. */
+    @JavascriptInterface public String done() { return SeedlingProvider.Box.get(ctx, "done", "[]"); }
+    @JavascriptInterface public void setDone(String json) {
+        if (json != null && json.length() < 8_000) SeedlingProvider.Box.put(ctx, "done", json);
+    }
+
     @JavascriptInterface public boolean mascotOn() { return SeedlingProvider.Box.getBool(ctx, "mascot", true); }
     @JavascriptInterface public void setMascotOn(boolean on) { SeedlingProvider.Box.put(ctx, "mascot", on); }
 }
