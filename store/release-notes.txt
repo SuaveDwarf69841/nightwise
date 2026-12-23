@@ -1,5 +1,4 @@
-Three new home screen widgets: one-tap tracking, next alarm and your week.
-- Track sleep (1×1): tap to start tracking and open the sleep screen; tap again to stop. It lights up while tracking.
-- Next alarm (2×1): your next alarm, its day and label. Tap to open Alarms.
-- Your week (4×2): the last 7 nights' scores as bars, your average score, time asleep and sleep debt. Tap to open Rhythm.
-- All widgets share the same look and update when your plan, alarms or tracking change.
+Leaf can now see your sleep debt.
+- If you use Leaf, it now gets your 14-day sleep debt and knows which day your last sleep belongs to.
+- Sample nights are never shared with Leaf as if they were yours.
+- Nothing else in Nightwise changes, and nothing leaves your phone.
